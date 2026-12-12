@@ -110,7 +110,7 @@
 <button type="submit">从门店扫描目录导入双脚</button></form>
 <button type="button" id="sample" hidden>使用双脚示例</button>
 <div id="measurements"></div>
-<p class="capture-output"><strong>保存格式</strong>　照片采集记录保存为 JSON；FootScan 重建完成后生成 PLY 足部网格和 STL 适配模型，尺寸与采集质量一并写入当前方案。</p>
+<p class="capture-output" hidden><strong>保存格式</strong>　照片采集记录保存为 JSON；FootScan 重建完成后生成 PLY 足部网格和 STL 适配模型，尺寸与采集质量一并写入当前方案。</p>
 <section class="workflow-section" hidden><h2>转移足型档案</h2>
 <p>档案包含可用于适配的左右脚尺寸。三维复核仍需原始足扫。导入会替换档案所包含侧别的当前测量。</p>
 <div class="inline"><button type="button" id="export-foot-profile">下载尺寸档案</button>
@@ -131,7 +131,7 @@
 <div class="placement"><label>内长 mm<input name="length" type="number" min="100" max="450" step=".1" required></label><label>前掌内宽 mm<input name="ball" type="number" min="20" max="230" step=".1" required></label><label>后跟内宽 mm<input name="heel" type="number" min="15" max="160" step=".1" required></label><label>脚背内高 mm<input name="instep" type="number" min="15" max="180" step=".1" required></label></div>
 <button type="submit">保存内腔数据并评估</button></form><div id="fit-references"></div>
 </section>
-<div id="fit-results"></div>
+<div id="fit-results" hidden></div>
 <section class="workflow-section" hidden><h2>设置当前鞋款的目标余量</h2>
 <form id="fit-target-form">
 <p>默认值用于原型试制。录入鞋款的实测验证值后，候选尺码和试制建议将使用这组目标。</p>
@@ -165,7 +165,7 @@
 <section id="confirm-panel" hidden>
 <h1>确认你的专属鞋</h1><p>左右鞋设计、足部尺寸和推荐鞋码已经准备好。确认后即可生成专属打印文件。</p>
 <section class="customer-confirm" aria-labelledby="customer-confirm-title"><h2 id="customer-confirm-title">左右鞋预览与鞋码</h2><div id="customer-shoe-summary" class="customer-shoe-summary"></div><button type="button" class="primary" id="generate-fit-file">生成专属打印文件</button><p id="generate-fit-status" class="confirmation-note" role="status"></p></section>
-<section class="confirmation-report" aria-labelledby="confirmation-report-title" hidden>
+<section class="confirmation-report" aria-labelledby="confirmation-report-title">
   <div class="confirmation-heading">
     <h2 id="confirmation-report-title">足型与适配报告</h2>
     <div class="confirmation-tools">
@@ -173,7 +173,7 @@
         <button type="button" data-report-side="L" aria-pressed="true">左脚</button>
         <button type="button" data-report-side="R" aria-pressed="false">右脚</button>
       </div>
-      <button type="button" id="confirmation-example" aria-pressed="false">查看公开样本</button>
+      <button type="button" id="confirmation-example" aria-pressed="false" hidden>查看公开样本</button>
     </div>
   </div>
   <p id="confirmation-example-status" class="confirmation-note" role="status" hidden></p>
@@ -194,7 +194,7 @@
     <article class="confirmation-card" aria-labelledby="report-pressure-title">
       <h3 id="report-pressure-title">足底压力热力图</h3>
       <div id="report-pressure"></div>
-      <div id="report-pressure-controls">
+      <div id="report-pressure-controls" hidden>
         <label>导入当前脚的压力 JSON<input id="confirmation-pressure-file" type="file" accept=".json,application/json" aria-describedby="confirmation-pressure-format"></label>
         <p class="confirmation-note" id="confirmation-pressure-format">单帧 kPa 矩阵，首行为足趾、末行为后跟。仅在本页使用。</p>
         <a id="confirmation-pressure-template" href="#confirm" download="足底压力导入模板.json">下载 JSON 模板</a>
