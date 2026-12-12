@@ -57,7 +57,7 @@ function updateNeighbors(){
     slot.model=id;
     const canvas=button.querySelector("canvas");
     canvas.style.visibility="hidden";
-    slot.viewer??=import("/home-preview.js").then(module=>module.createHomePreview(canvas,{interactive:false}));
+    slot.viewer??=import("./home-preview.js").then(module=>module.createHomePreview(canvas,{interactive:false}));
     slot.viewer.then(async viewer=>{
       if(slot.model!==id)return;
       await viewer.select(id);
@@ -90,7 +90,7 @@ function updateHomePreview(){
   const status=$("mesh-status");
   status.textContent="正在加载 "+item.title+"…";
   status.hidden=false;
-  homePreviewPromise??=import("/home-preview.js").then(module=>
+  homePreviewPromise??=import("./home-preview.js").then(module=>
     module.createHomePreview($("hero-shoe")));
   homePreviewPromise.then(async viewer=>{
     if(request!==showroomRequest)return;
@@ -485,7 +485,7 @@ cabinetDetail.addEventListener("close",()=>{
 
 function loadExhibitWorld(){
   if(exhibitWorldPromise)return;
-  exhibitWorldPromise=import("/home-preview.js")
+  exhibitWorldPromise=import("./home-preview.js")
     .then(({createExhibit})=>createExhibit(exhibitCanvas,scheduleExhibit,galleryModels))
     .then(world=>{
       exhibitWorld=world;
@@ -1540,7 +1540,7 @@ function reportStatus(id,value){
 }
 
 async function loadConfirmationExample(){
-  publicExampleRequest??=fetch("/models/confirmation-demo/report.json").then(response=>{
+  publicExampleRequest??=fetch("./models/confirmation-demo/report.json").then(response=>{
     if(!response.ok)throw Error("无法读取本地公开样本");
     return response.json();
   });

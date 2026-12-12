@@ -116,7 +116,7 @@
 <div class="inline"><button type="button" id="export-foot-profile">下载尺寸档案</button>
 <label>导入尺寸档案<input type="file" id="import-foot-profile" accept=".json,application/json"></label></div>
 <p id="foot-profile-status" role="status"></p></section>
-<section class="workflow-section" id="fit-reference"><h2 tabindex="-1">录入所选鞋款的内腔尺寸</h2>
+<section class="workflow-section" id="fit-reference" hidden><h2 tabindex="-1">录入所选鞋款的内腔尺寸</h2>
 <p>用技术人员实测的数据评估当前尺码。脚背和后跟需要 3D 足扫数据。</p>
 <form id="fit-mesh-reference">
 <p>可上传鞋腔或鞋楦的网格。足趾朝 +Y，足底朝下。按后跟、脚背、前掌截面提取尺寸。</p>
@@ -132,7 +132,7 @@
 <button type="submit">保存内腔数据并评估</button></form><div id="fit-references"></div>
 </section>
 <div id="fit-results"></div>
-<section class="workflow-section"><h2>设置当前鞋款的目标余量</h2>
+<section class="workflow-section" hidden><h2>设置当前鞋款的目标余量</h2>
 <form id="fit-target-form">
 <p>默认值用于原型试制。录入鞋款的实测验证值后，候选尺码和试制建议将使用这组目标。</p>
 <div class="placement">
@@ -144,7 +144,7 @@
 <button type="button" id="reset-fit-targets">恢复原型默认值</button>
 <p id="fit-target-status" role="status"></p></form>
 </section>
-<section class="workflow-section" id="volume-fit"><h2 tabindex="-1">复核三维鞋腔适配</h2>
+<section class="workflow-section" id="volume-fit" hidden><h2 tabindex="-1">复核三维鞋腔适配</h2>
 <p>上传同侧足扫和封闭鞋腔体积。两者足底朝下，鞋腔足趾朝 +Y。系统以足底、后跟和后跟宽度中心初步对齐，可输入装配偏移。结果是表面抽样，用于定位复核。</p>
 <p>临时上传的鞋腔可用于试验。要将结果带入当前方案，请先在上方录入同一鞋腔并将其选为该脚的尺码参考。</p>
 <form id="volume-fit-form">
@@ -163,8 +163,9 @@
 </form><p id="volume-fit-sources" class="quiet"></p><p id="volume-fit-status" role="status"></p><div id="volume-fit-results"></div></section>
 <div class="actions"><a class="primary" href="#confirm">查看确认方案</a><a class="secondary" href="#design">返回设计</a><a class="text-link" href="./scan-lab/">查看扫描与鞋楦详情</a></div></section>
 <section id="confirm-panel" hidden>
-<h1>确认方案</h1><p>核对足型、鞋腔适配和左右鞋设计，再进入生产校验。</p>
-<section class="confirmation-report" aria-labelledby="confirmation-report-title">
+<h1>确认你的专属鞋</h1><p>左右鞋设计、足部尺寸和推荐鞋码已经准备好。确认后即可生成专属打印文件。</p>
+<section class="customer-confirm" aria-labelledby="customer-confirm-title"><h2 id="customer-confirm-title">左右鞋预览与鞋码</h2><div id="customer-shoe-summary" class="customer-shoe-summary"></div><button type="button" class="primary" id="generate-fit-file">生成专属打印文件</button><p id="generate-fit-status" class="confirmation-note" role="status"></p></section>
+<section class="confirmation-report" aria-labelledby="confirmation-report-title" hidden>
   <div class="confirmation-heading">
     <h2 id="confirmation-report-title">足型与适配报告</h2>
     <div class="confirmation-tools">
@@ -207,7 +208,7 @@
     </article>
   </div>
 </section>
-<section class="workflow-section" aria-labelledby="review-shoes-title">
+<section class="workflow-section" aria-labelledby="review-shoes-title" hidden>
   <h2 id="review-shoes-title">左右鞋设计</h2>
   <div class="pair"><figure><canvas id="left-review" aria-label="左鞋设计预览"></canvas><figcaption>左鞋</figcaption></figure><figure><canvas id="right-review" aria-label="右鞋设计预览"></canvas><figcaption>右鞋</figcaption></figure></div>
   <div id="review"></div>
