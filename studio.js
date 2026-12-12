@@ -154,6 +154,32 @@ function details(parent,title,line) {
   item.append(name,body);parent.append(item);
 }
 
+function renderFootConfirmation(assessment){
+  const scan=$("foot-report-scan"),metricsBox=$("foot-report-metrics"),fit=$("foot-report-fit");
+  if(!scan||!metricsBox||!fit)return;
+  for(const box of [scan,metricsBox,fit])box.replaceChildren();
+  const sides=["L","R"].filter(side=>draft.feet[side]);
+  if(!sides.length){
+    reportMessage(scan,"完成左右脚拍摄后显示足扫模型。");
+    reportMessage(metricsBox,"等待足部测量。");
+    reportMessage(fit,"等待足部测量。");
+    return;
+  }
+  for(const side of sides){
+    const foot=draft.feet[side],title=document.createElement("h4"); title.textContent=names[side];
+    metricsBox.append(title);
+    const list=document.createElement("dl"); list.className="confirmation-clearances";
+    for(const [key,label] of Object.entries(metrics)){if(Number.isFinite(foot.metrics?.[key])){const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=foot.metrics[key]+" mm";list.append(dt,dd);}}
+    const size=document.createElement("p"); size.textContent=`推荐鞋码：${assessment[side]?.size??"待计算"}`; metricsBox.append(list,size);
+    const scanTitle=document.createElement("h4"); scanTitle.textContent=names[side]; scan.append(scanTitle);
+    if(foot.previewPoints?.length)scan.append(footScanPreview(side,foot.previewPoints,true)); else reportMessage(scan,"足扫模型将在重建完成后显示。");
+    const fitTitle=document.createElement("h4"); fitTitle.textContent=names[side]; fit.append(fitTitle);
+    reportMessage(fit,assessment[side]?.text??"等待适配计算");
+    const review=assessment[side]?.review??[];
+    reportMessage(fit,review.length?"需要复核："+review.map(key=>metrics[key]).join("、"):"当前尺寸没有触发复核项。");
+  }
+}
+
 function refresh() {
   const design=draft.sides[side];
   const home=!$("home-panel").hidden;
@@ -192,13 +218,12 @@ function refresh() {
   $("remove-decal").disabled=!design.image;
   $("placement").hidden=!design.image&&!design.text;
   $("measurements").replaceChildren();
-  $("photo-progress").textContent=["L","R"].map(side=>names[side]+(
-    hasRealFoot(side)?"已录入实测":draft.feet[side]?"为示例":"待测量")).join(" · ");
+  $("photo-progress").textContent=["L","R"].filter(hasRealFoot).map(side=>names[side]+"已完成 FootScan 采集").join(" · ");
   $("review").replaceChildren();
   for(const index of ["L","R"]) {
     const foot=draft.feet[index], options=draft.sides[index];
-    const result=foot ? Object.entries(foot.metrics).map(([key,value])=>metrics[key]+" "+value+" mm").join(" · ")+"（"+foot.source+(foot.session?" / "+foot.session:"")+"）" : "测量待补充";
-    details($("measurements"),names[index],result);
+    const result=foot ? Object.entries(foot.metrics).map(([key,value])=>metrics[key]+" "+value+" mm").join(" · ")+"（"+foot.source+(foot.session?" / "+foot.session:"")+"）" : "";
+    if(foot)details($("measurements"),names[index],result);
     const size=referenceEuropeanSize(foot?.metrics?.length);
     if(size)details($("measurements"),names[index]+"参考欧码","EU "+size);
     if(hasRealFoot(index)){
@@ -275,6 +300,7 @@ function refresh() {
     row.append(label,remove);$("fit-references").append(row);
   }
   const result=fitAssessment();
+  renderFootConfirmation(result);
   $("fit-results").replaceChildren();
   const targetForm=$("fit-target-form");
   const targetKey=fitTargetKey();

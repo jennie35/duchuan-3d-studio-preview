@@ -110,6 +110,7 @@
 <button type="submit">从门店扫描目录导入双脚</button></form>
 <button type="button" id="sample" hidden>使用双脚示例</button>
 <div id="measurements"></div>
+<section id="foot-confirmation" class="foot-confirmation" aria-labelledby="foot-confirmation-title"><h2 id="foot-confirmation-title">足型与适配报告</h2><p class="quiet">拍摄完成后，这里会显示足扫模型、足部尺寸、推荐鞋码和需要复核的差异。</p><div id="foot-confirmation-grid" class="confirmation-grid"><article class="confirmation-card"><h3>足扫模型</h3><div id="foot-report-scan"></div></article><article class="confirmation-card"><h3>足部尺寸</h3><div id="foot-report-metrics"></div></article><article class="confirmation-card"><h3>足型与鞋楦适配</h3><div id="foot-report-fit"></div></article></div></section>
 <p class="capture-output" hidden><strong>保存格式</strong>　照片采集记录保存为 JSON；FootScan 重建完成后生成 PLY 足部网格和 STL 适配模型，尺寸与采集质量一并写入当前方案。</p>
 <section class="workflow-section" hidden><h2>转移足型档案</h2>
 <p>档案包含可用于适配的左右脚尺寸。三维复核仍需原始足扫。导入会替换档案所包含侧别的当前测量。</p>
@@ -161,7 +162,7 @@
 </div><button type="submit">检查三维适配</button>
 <button type="button" id="reuse-fit-files" hidden>带入本页已上传的网格</button>
 </form><p id="volume-fit-sources" class="quiet"></p><p id="volume-fit-status" role="status"></p><div id="volume-fit-results"></div></section>
-<div class="actions"><a class="primary" href="#confirm">查看确认方案</a><a class="secondary" href="#design">返回设计</a><a class="text-link" href="./scan-lab/">查看扫描与鞋楦详情</a></div></section>
+<div class="actions"><a class="primary" href="#confirm">查看确认方案</a><a class="secondary" href="#design">返回设计</a></div></section>
 <section id="confirm-panel" hidden>
 <h1>确认你的专属鞋</h1><p>左右鞋设计、足部尺寸和推荐鞋码已经准备好。确认后即可生成专属打印文件。</p>
 <section class="customer-confirm" aria-labelledby="customer-confirm-title"><h2 id="customer-confirm-title">左右鞋预览与鞋码</h2><div id="customer-shoe-summary" class="customer-shoe-summary"></div><button type="button" class="primary" id="generate-fit-file">生成专属打印文件</button><p id="generate-fit-status" class="confirmation-note" role="status"></p></section>
