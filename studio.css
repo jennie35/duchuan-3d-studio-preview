@@ -170,6 +170,7 @@ button:disabled { opacity: .55; cursor: default; }
 .steps a { display: block; padding: 9px 7px; }
 .steps a[aria-current] { color: var(--ink); font-weight: 750; box-shadow: inset 0 -2px var(--ink); }
 .quiet, .text-link, .model-files { font-size: .85rem; }
+.placement-note { margin: 8px 0 4px; color: var(--muted); font-size: .78rem; line-height: 1.5; }
 .quiet { margin-top: 12px; }
 .quiet a, .model-files a, .sources a { text-decoration: underline; text-underline-offset: .22em; }
 .model-files { display: flex; gap: 12px; flex-wrap: wrap; }
@@ -411,6 +412,8 @@ main[data-workflow-theme="cabinet"] {color-scheme:dark}
 }
 .reference-size > span {font-size:.81rem;color:var(--muted)}
 .reference-size output {font-weight:650;white-space:pre-line;font-variant-numeric:tabular-nums}
+.capture-intro {border-left:3px solid var(--accent);padding:.8rem 1rem;background:rgba(235,198,145,.08);line-height:1.65}
+.capture-output {border-top:1px solid var(--line);padding-top:1rem;color:var(--muted);line-height:1.6}
 
 .workbench[data-view="confirm"] {display:block}
 [data-view="confirm"] > .stage {display:none}

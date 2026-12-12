@@ -55,7 +55,7 @@ function updateNeighbors(){
     slot.model=id;
     const canvas=button.querySelector("canvas");
     canvas.style.visibility="hidden";
-    slot.viewer??=import("./home-preview.js").then(module=>module.createHomePreview(canvas,{interactive:false}));
+    slot.viewer??=import("/home-preview.js").then(module=>module.createHomePreview(canvas,{interactive:false}));
     slot.viewer.then(async viewer=>{
       if(slot.model!==id)return;
       await viewer.select(id);
@@ -88,7 +88,7 @@ function updateHomePreview(){
   const status=$("mesh-status");
   status.textContent="正在加载 "+item.title+"…";
   status.hidden=false;
-  homePreviewPromise??=import("./home-preview.js").then(module=>
+  homePreviewPromise??=import("/home-preview.js").then(module=>
     module.createHomePreview($("hero-shoe")));
   homePreviewPromise.then(async viewer=>{
     if(request!==showroomRequest)return;
@@ -481,7 +481,7 @@ cabinetDetail.addEventListener("close",()=>{
 
 function loadExhibitWorld(){
   if(exhibitWorldPromise)return;
-  exhibitWorldPromise=import("./home-preview.js")
+  exhibitWorldPromise=import("/home-preview.js")
     .then(({createExhibit})=>createExhibit(exhibitCanvas,scheduleExhibit,galleryModels))
     .then(world=>{
       exhibitWorld=world;
@@ -1026,10 +1026,13 @@ function drawPhoto(showCorners=true){
 }
 
 $("foot-photo").addEventListener("change",async event=>{
-  const request=++photoRequest,file=event.target.files[0];
+  const request=++photoRequest,file=event.target.files[0],files=[...event.target.files];
   photoImage?.close();photoImage=null;corners=null;capturing=false;
   photo.hidden=true;$("photo-corners").hidden=true;resetPhotoResult();
   if(!file)return;
+  $("photo-progress").textContent=files.length===1 ?
+    "已选择 1 张照片。FootScan 建议同一侧选择 30–60 张环绕照片。" :
+    `已选择 ${files.length} 张照片。建议范围 30–60 张，需覆盖低位、中位和高位环绕。`;
   try {
     const image=await createImageBitmap(file);
     if(request!==photoRequest){image.close();return;}
@@ -1060,6 +1063,18 @@ photoForm.elements.side.addEventListener("change",()=>{
 photoForm.addEventListener("submit",event=>{
   event.preventDefault();
   if(!photoImage||capturing)return;
+  const files=[...$("foot-photo").files];
+  if(files.length<30||files.length>60){
+    photoStatus.textContent=`当前选择 ${files.length} 张。请补充到 30–60 张后再检查采集覆盖。`;
+    return;
+  }
+  const captureSide=photoForm.elements.side.value;
+  pendingPhoto={side:captureSide,source:"FootScan 多照片采集",metrics:meanFoot[captureSide],
+    method:`${files.length} 张照片 · 低/中/高位环绕 · 相邻照片目标重叠 70% · 等待重建`,captureCount:files.length};
+  photoStatus.textContent=`已记录 ${files.length} 张照片。请确认脚趾、后跟和足弓均已覆盖，再保存采集记录。`;
+  photoConfirm.hidden=false;
+  return;
+  /* A4 单照片路径保留在代码中供历史草稿兼容，不作为当前采集入口。 */
   resetPhotoResult();
   try {
     drawPhoto(false);
@@ -2763,6 +2778,7 @@ manualForm.addEventListener("input",event=>{
 });
 
 function updateReferenceSize(){
+  if(!$("reference-size-value")||!$("foot-length-eu")||!manualForm)return;
   const mode=$("capture-mode").value;
   const manualSize=referenceEuropeanSize(footLengthInput.valueAsNumber);
   $("foot-length-eu").textContent=manualSize?`欧码 ${manualSize}`:"";

@@ -111,14 +111,25 @@ function shoePreview(canvas, setStatus=()=>{}) {
     if(!mesh)return null;
     const target=item.decal ?? [0,.25];
     const sign=side==="L" ? -1 : 1;
-    const requestedX=target[0]+x*(item.decalRange??1);
-    const requestedZ=target[1]+y*.08;
+    // Keep the decal inside the model's declared upper zone. The UI values are
+    // normalized, while each shoe can provide a different safe placement range.
+    const range=item.decalRange??1;
+    const requestedX=target[0]+Math.max(-1,Math.min(1,x))*range;
+    const requestedZ=target[1]+Math.max(-1,Math.min(1,y))*.08;
     let result, best=Infinity;
     for(const face of mesh) {
       if(face.part!=="upper")continue;
-      for(const point of face.points) {
-        const cost=(point[0]-requestedX)**2+(point[2]-requestedZ)**2+point[1]*sign*.15;
-        if(cost<best){best=cost;result=point}
+      // Score the face center first, then use its closest vertex. This makes
+      // neighboring slider positions stay on the same local surface instead
+      // of jumping between unrelated mesh vertices.
+      const center=face.points.reduce((sum,point)=>sum.map((value,index)=>value+point[index]),[0,0,0]).map(value=>value/face.points.length);
+      const centerCost=(center[0]-requestedX)**2+(center[2]-requestedZ)**2+center[1]*sign*.15;
+      if(centerCost<best) {
+        best=centerCost;
+        result=face.points.reduce((closest,point)=>{
+          const cost=(point[0]-requestedX)**2+(point[2]-requestedZ)**2;
+          return cost<closest.cost?{point,cost}:{...closest};
+        },{point:center,cost:Infinity}).point;
       }
     }
     return result;
