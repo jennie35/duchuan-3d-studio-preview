@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>兜川三维 · 定制工作室</title>
-<link rel="stylesheet" href="./studio.css">
-<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.min.js"}}</script>
-<script src="./shoe-library.js" defer></script><script src="./shoe-mesh.js" defer></script><script src="./shoe-preview.js" defer></script><script src="./fit-sections.js" defer></script><script src="./foot-photo.js" defer></script><script src="./studio.js" defer></script>
+<link rel="stylesheet" href="/studio.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.min.js"}}</script>
+<script src="/shoe-library.js" defer></script><script src="/shoe-mesh.js" defer></script><script src="/shoe-preview.js" defer></script><script src="/fit-sections.js" defer></script><script src="/foot-photo.js" defer></script><script src="/studio.js" defer></script>
 </head>
 <body>
-<header id="studio-header"><a class="brand" href="#home"><img src="./studio-brand.png" alt="兜川三维标志"><span>兜川三维<small>定制工作室</small></span></a>
+<header id="studio-header"><a class="brand" href="#home"><img src="/studio-brand.png" alt="兜川三维标志"><span>兜川三维<small>定制工作室</small></span></a>
 <nav aria-label="主导航"><a href="#select">鞋款展厅</a><a href="#measure">测量足部</a><a href="#process">制作流程</a><a href="#orders">订单台账</a></nav><a class="header-action" href="#design">开始定制 <span aria-hidden="true">↗</span></a></header>
 <main>
 <div id="exhibit-toolbar" class="exhibit-toolbar" hidden>
@@ -54,6 +54,7 @@
 <div class="colors"><label>鞋面 <input type="color" data-design="upper"></label><label>鞋底 <input type="color" data-design="sole"></label></div>
 <label>鞋面文字<input type="text" maxlength="24" data-design="text" placeholder="例如 DUCHAN"></label>
 <label>上传 Logo 图片<input id="decal" type="file" accept="image/png,image/jpeg,image/webp"></label>
+<p class="placement-note" id="placement-note">图片会自动吸附到鞋面可定制区域；拖动下方滑杆可微调位置，边界不会越过鞋面。</p>
 <div id="placement" class="placement"><label>前后<input type="range" min="-1" max="1" step=".01" data-design="x"></label><label>高度<input type="range" min="-1" max="1" step=".01" data-design="y"></label><label>大小<input type="range" min=".55" max="1.5" step=".01" data-design="scale"></label><label>旋转<input type="range" min="-180" max="180" step="1" data-design="roll"></label></div>
 <div class="inline"><button type="button" id="undo">撤销</button><button type="button" id="remove-decal">移除图片</button></div>
 <section class="workflow-section"><h2>转移设计稿</h2>
@@ -63,20 +64,16 @@
 <p id="design-transfer-status" role="status"></p></section>
 <a class="primary" href="#measure">继续测量</a></section>
 <section id="measure-panel" hidden><h1>测量足部</h1>
-<div class="reference-size">
-  <span id="reference-size-label">参考欧码</span>
-  <output id="reference-size-value" aria-labelledby="reference-size-label" aria-atomic="true"></output>
-</div>
-<label>采集方式<select id="capture-mode"><option value="photo">A4 照片</option><option value="manual">手工录入尺寸</option><option value="scan">上传 3D 足扫</option><option value="store">到店采集录入</option></select></label>
+<input id="capture-mode" type="hidden" value="photo">
 <form id="photo-form">
 <p id="photo-progress" aria-live="polite"></p>
-<p>穿深色袜子，将一只脚放在白色 A4 纸上，足趾朝纸的短边。俯拍时留出四个纸角，避免阴影盖住脚边。</p>
+<p class="capture-intro"><strong>FootScan 多照片采集</strong><br>保持一只脚静止，手机沿脚部缓慢环绕拍摄 30–60 张。按低位、中位、高位覆盖脚趾、足弓、两侧和后跟，相邻照片保持约 70% 重叠。避免闪光、阴影和反光。</p>
 <label>侧别<select name="side"><option value="L">左脚</option><option value="R">右脚</option></select></label>
-<label>拍摄或选择照片<input id="foot-photo" type="file" accept="image/*" capture="environment" required></label>
+<label>拍摄或选择 FootScan 照片<input id="foot-photo" type="file" accept="image/*" capture="environment" multiple required></label>
 <canvas id="photo-canvas" hidden aria-label="足部照片与标注"></canvas>
 <p id="photo-status" role="status"></p>
-<div class="inline"><button type="button" id="photo-corners" hidden>手动标记纸角</button><button type="submit">识别足长与前掌宽</button></div>
-<button type="button" id="photo-confirm" hidden>确认并保存本侧尺寸</button>
+<div class="inline"><button type="button" id="photo-corners" hidden>手动标记纸角</button><button type="submit">检查采集覆盖</button></div>
+<button type="button" id="photo-confirm" hidden>确认并保存采集记录</button>
 </form>
 <form id="manual-foot-form" hidden>
 <p>自然站立，测量后跟至最长脚趾的距离和前掌最宽处。保存会替换该侧当前测量。</p>
@@ -102,9 +99,10 @@
 <div class="inline"><label>采集编号<input name="session" maxlength="60" pattern="[A-Za-z0-9_-]+" required></label><label>设备导出单位<select name="unit"><option>mm</option><option>cm</option><option>m</option></select></label></div>
 <label>双脚导出时的足趾朝向<select name="toeDirection"><option>+Y</option><option>-Y</option><option>+X</option><option>-X</option></select></label>
 <button type="submit">从门店扫描目录导入双脚</button></form>
-<button type="button" id="sample">使用双脚示例</button>
+<button type="button" id="sample" hidden>使用双脚示例</button>
 <div id="measurements"></div>
-<section class="workflow-section"><h2>转移足型档案</h2>
+<p class="capture-output"><strong>保存格式</strong>　照片采集记录保存为 JSON；FootScan 重建完成后生成 PLY 足部网格和 STL 适配模型，尺寸与采集质量一并写入当前方案。</p>
+<section class="workflow-section" hidden><h2>转移足型档案</h2>
 <p>档案包含可用于适配的左右脚尺寸。三维复核仍需原始足扫。导入会替换档案所包含侧别的当前测量。</p>
 <div class="inline"><button type="button" id="export-foot-profile">下载尺寸档案</button>
 <label>导入尺寸档案<input type="file" id="import-foot-profile" accept=".json,application/json"></label></div>
@@ -314,4 +312,3 @@
 </section>
 </main>
 </body></html>
-
