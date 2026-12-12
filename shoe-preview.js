@@ -111,6 +111,17 @@ function shoePreview(canvas, setStatus=()=>{}) {
             decalContext.drawImage(bitmap,0,0,imageWidth,imageHeight);
             decalContext.restore();
           }
+          // Some coarse/irregular STL triangles can sit completely outside
+          // the local source rectangle. Keep a masked planar pass as a
+          // guaranteed fallback so a selected sticker never disappears.
+          decalContext.save();
+          const mirror=right[0]<p[0]?-1:1;
+          decalContext.transform((right[0]-p[0])*mirror/70,(right[1]-p[1])*mirror/70,(down[0]-p[0])/70,(down[1]-p[1])/70,p[0],p[1]);
+          decalContext.rotate(design.roll*Math.PI/180);
+          decalContext.scale(design.scale,design.scale);
+          decalContext.globalAlpha=.88;
+          decalContext.drawImage(bitmap,-bitmap.width*ratio/2,-bitmap.height*ratio/2,bitmap.width*ratio,bitmap.height*ratio);
+          decalContext.restore();
         }
       } else {
         decalContext.save();
