@@ -81,11 +81,13 @@ function shoePreview(canvas, setStatus=()=>{}) {
       let decalContext=ctx;
       if(solid){
         decalLayer??=document.createElement("canvas");
-        if(decalLayer.width!==canvas.width)decalLayer.width=canvas.width;
-        if(decalLayer.height!==canvas.height)decalLayer.height=canvas.height;
+        // The decal is a preview layer; keep it at CSS resolution instead of
+        // device-pixel resolution. This avoids multiplying thousands of clip
+        // operations on Retina/high-DPI displays.
+        if(decalLayer.width!==Math.round(width))decalLayer.width=Math.round(width);
+        if(decalLayer.height!==Math.round(height))decalLayer.height=Math.round(height);
         decalContext=decalLayer.getContext("2d");
-        decalContext.setTransform(dpr,0,0,dpr,0,0);
-        decalContext.clearRect(0,0,width,height);
+        decalContext.setTransform(1,0,0,1,0,0);
       }
       if(bitmap&&solid){
         // STL has no UV coordinates. Project the uploaded image onto every
