@@ -1,0 +1,28 @@
+{
+  "version": "demo-1.0",
+  "status": "演示规则，待兜川验证",
+  "source": "原型受控案例。目标差与容差为演示配置，由企业按鞋款验证。",
+  "references": [
+    ["GB/T 3293-2017", "中国鞋楦系列", "https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=D7303E7584DCAA34E06F4897EDA6C1A6"],
+    ["GB/T 3294-2025", "鞋楦尺寸检测方法", "https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=3925D1F224483F007ACC3A23C3AB947D"],
+    ["ISO 19409:2022", "楦体尺寸测量参考", "https://www.iso.org/obp/ui?_escaped_fragment_=iso%3Astd%3Aiso%3A19409%3Aed-1%3Av1%3Aen"],
+    ["ISO 19410-1:2022", "成鞋内部长度", "https://www.iso.org/standard/81281.html"]
+  ],
+  "assets": [
+    ["Rubens Luciano", "运动鞋楦 STL 下载入口。商用和再分发权限待确认。", "https://rubensluciano.com/download/"],
+    ["FreeCAD shoe last", "参数化楦体生成器。工具和生成物使用条款待确认。", "https://github.com/peterzask/freecad-shoe-last-wb"],
+    ["Foot3D", "真实足部扫描数据申请入口。企业用途需核对条款。", "https://github.com/OllieBoyne/Foot3D"]
+  ],
+  "metrics": {
+    "length": {"label":"长度","foot":"足尖至足跟沿长轴的投影差","last":"楦尖至楦跟沿长轴的投影差","target":12,"scale":5,"required":true},
+    "ball": {"label":"前掌宽","foot":"足模前掌标注截面的横向宽度","last":"楦体前掌标注截面的横向宽度","target":4,"scale":4,"required":true},
+    "heel": {"label":"后跟宽","foot":"足模后跟标注截面的横向宽度","last":"楦体后跟标注截面的横向宽度","target":3,"scale":4,"required":false},
+    "instep": {"label":"脚背高度","foot":"脚背标注截面最高点至台面","last":"楦体对应截面最高点至楦底参考面","target":5,"scale":5,"required":false}
+  },
+  "deferred": {"围度":"沿完整闭合截面测量，当前版本保留定义。"},
+  "cases": {
+    "baseline":"设计图单相机，双脚纵向错位的受控站姿",
+    "stance":"保持相机固定并改变双脚站位",
+    "camera":"保持基线站位并比较另一安装位姿"
+  }
+}

@@ -1,0 +1,7 @@
+"Open Run" by "Open Footwear" is licensed under CC BY-SA 4.0
+
+title:		Open Run
+author:		Open Footwear (openfootwear.com)
+source:		https://www.openfootwear.com/openrun.html
+license:	CC BY-SA 4.0
+

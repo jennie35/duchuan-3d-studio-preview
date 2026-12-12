@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>足部扫描工作台 · 兜川三维</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+<script src="/last-reference.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#workspace">跳到工作台</a>
+<header class="top">
+  <div class="top-inner">
+    <a href="#workspace" class="identity" aria-label="DUCHAN 兜川三维">
+      <img src="/studio-brand.png" alt="" width="39" height="39" style="object-fit:contain;border-radius:4px">
+    </a>
+    <nav aria-label="工作台导航">
+      <a href="/">定制工作室</a><a href="#workspace">扫描</a><a href="#fitting">鞋楦适配</a><a href="#knowledge">知识库</a>
+    </nav>
+    <a class="top-report" href="#report">对照报告</a>
+  </div>
+</header>
+<main id="workspace">
+  <div class="masthead">
+    <div><h1>足部扫描工作台</h1><p>比较采集方案，定位测量缺失，再进入鞋楦适配。</p></div>
+    <div class="environment"><i aria-hidden="true"></i>离线仿真<span>合成足模</span></div>
+  </div>
+
+  <div class="workbench">
+    <section class="viewport" aria-labelledby="viewport-title">
+      <div class="viewport-heading">
+        <h2 id="viewport-title">三维采集视图</h2>
+        <div class="segmented" id="view" aria-label="视图模式">
+          <button type="button" data-view="mesh" aria-pressed="true">覆盖模型</button>
+          <button type="button" data-view="points" aria-pressed="false">点云</button>
+          <button type="button" data-view="depth" aria-pressed="false">深度图</button>
+        </div>
+      </div>
+      <div class="scene-wrap" id="sceneWrap">
+        <canvas id="scene" width="900" height="520" tabindex="0" aria-label="扫描三维视图。拖动或使用方向键旋转"></canvas>
+        <div class="scene-tag" id="sceneTag">图纸基线</div>
+        <div class="stage-tools" id="stageTools" aria-label="三维视角">
+          <button type="button" id="topView">俯视</button>
+          <button type="button" id="resetView">重置</button>
+        </div>
+        <div class="scene-hint" id="sceneHint">拖动旋转 · 方向键调整视角</div>
+        <div class="focus-label" id="focusLabel" role="status" hidden></div>
+      </div>
+      <div class="viewport-bottom">
+        <div class="legend" id="legend" aria-label="覆盖分类">
+          <span><i style="--dot:#b9cbd1"></i>可见</span><span><i style="--dot:#df9063"></i>遮挡</span><span><i style="--dot:#8293aa"></i>视场外</span><span><i style="--dot:#95869a"></i>工作距离外</span>
+        </div>
+        <p class="status" id="status" role="status">正在读取采集配置…</p>
+      </div>
+    </section>
+
+    <aside class="overview" aria-labelledby="scenario-title">
+      <h2 id="scenario-title">选择扫描方案</h2>
+      <div class="scenario-list" id="scenarios" role="group" aria-label="对照方案">
+        <button type="button" data-preset="baseline" aria-pressed="true"><strong>图纸基线</strong><span>设备初始布置</span></button>
+        <button type="button" data-preset="stance" aria-pressed="false"><strong>只改站位</strong><span>保留基线相机</span></button>
+        <button type="button" data-preset="camera" aria-pressed="false"><strong>只改相机</strong><span>保留基线站位</span></button>
+      </div>
+      <select id="preset" hidden aria-label="当前方案"><option value="baseline">图纸基线</option><option value="stance">只改站位</option><option value="camera">只改相机</option></select>
+      <div class="assessment">
+        <div class="panel-heading"><h2>采集结论</h2><label class="side-label"><span class="visually-hidden">侧别</span><select id="side"><option value="L">左脚</option><option value="R" selected>右脚</option></select></label></div>
+        <div id="scanDecision" class="decision" aria-live="polite"><strong>等待扫描</strong></div>
+        <div id="decisionActions" class="decision-actions"></div>
+      </div>
+      <details class="coverage-details">
+        <summary>查看分区覆盖</summary>
+        <div id="coverage" class="coverage"><p class="empty">扫描完成后显示面积占比。</p></div>
+      </details>
+    </aside>
+  </div>
+
+  <details class="panel control advanced" id="capture-config">
+    <summary><span>高级设置</span><span>足模、相机与双脚站位</span></summary>
+    <form id="config">
+      <label class="profile-field">足模<select id="profile"><option value="foot">常规足模</option><option value="broad">宽前掌足模</option></select></label>
+      <div id="parameters"></div>
+      <div class="config-actions"><p class="config-note">基线高度与俯角参考图纸。视场、距离和安装偏移采用演示参数。</p><button class="primary" type="submit"><span class="run-icon" aria-hidden="true"></span>运行扫描</button></div>
+    </form>
+  </details>
+
+  <section class="fitting" id="fitting" aria-labelledby="fitting-title">
+    <div class="section-heading"><div><h2 id="fitting-title">鞋楦适配</h2><p>查看足部测量差与候选依据。</p></div><span class="text-badge" id="analysisSide">右脚</span></div>
+    <div class="results">
+      <section class="panel result" aria-labelledby="metrics-title">
+        <div class="panel-heading"><h3 id="metrics-title">足部测量</h3><span class="unit-label">单位 mm</span></div>
+        <div id="metrics" class="table-scroll"><p class="empty">等待扫描。</p></div>
+      </section>
+      <section class="panel result" aria-labelledby="candidates-title">
+        <div class="panel-heading"><h3 id="candidates-title">鞋楦候选</h3><span class="unit-label">差值分越低越优</span></div>
+        <div id="candidates" class="table-scroll"><p class="empty">等待扫描。</p></div>
+      </section>
+    </div>
+    <section class="panel section-panel" aria-labelledby="section-title">
+      <div class="panel-heading section-controls">
+        <h3 id="section-title">足—楦截面对比</h3>
+        <div class="section-selects"><select id="candidate" aria-label="截面对比鞋楦"></select><select id="section" aria-label="截面位置"><option value="ball">前掌</option><option value="instep">脚背</option><option value="heel">后跟</option></select></div>
+      </div>
+      <div class="split-section">
+        <div class="plot-pane">
+          <canvas id="sectionPlot" width="700" height="250" aria-label="足模、鞋楦和模拟点云的横向截面对比"></canvas>
+          <div class="legend sectionLegend"><span><i style="--dot:#2e6085"></i>完整足模</span><span><i style="--dot:#b76732"></i>候选鞋楦</span><span><i style="--dot:#007d69"></i>模拟扫描点（±4 mm）</span></div>
+        </div>
+        <div id="breakdown" class="section-breakdown table-scroll"><p class="empty">等待扫描。</p></div>
+      </div>
+      <details class="import" id="last-reference">
+        <summary>开源鞋楦参考库 <span>Open Run · EU 40 / 42 / 44</span></summary>
+        <p class="note">运动鞋楦的三个原始尺码。用于浏览几何形状及大小差异。视图抽样显示网格，STL 下载保留全部面片。</p>
+        <div class="import-actions">
+          <label>尺码 <select id="reference-size"><option>40</option><option selected>42</option><option>44</option></select></label>
+          <a id="reference-download" download href="/models/openrun/OpenRun_42_LAST.stl">下载 STL</a>
+          <a href="/models/openrun/LICENSE.txt">作者许可</a>
+          <a href="https://www.openfootwear.com/openrun.html">Open Footwear 原始发布页</a>
+        </div>
+        <canvas id="reference-view" width="720" height="260" style="width:100%;height:260px;touch-action:pan-y" tabindex="0" aria-label="鞋楦网格。左右拖动或按方向键旋转"></canvas>
+        <p id="reference-status" class="note" role="status"></p>
+      </details>
+      <details class="import">
+        <summary>导入本地鞋楦 <span>STL / OBJ / PLY</span></summary>
+        <p class="note">让 +Y 指向足尖、+Z 向上，后跟轴位于 X=0。请以毫米填写从楦跟沿 +Y 测量的截面位置。</p>
+        <form id="importForm">
+          <div class="import-grid">
+            <label>楦体网格<input name="file" type="file" accept=".stl,.obj,.ply" required></label>
+            <label>模型单位<select name="unit" required><option value="">请选择</option><option>mm</option><option>cm</option><option>m</option></select></label>
+            <label>模型侧别<select name="side" required><option value="">请选择</option><option value="L">左脚</option><option value="R">右脚</option></select></label>
+            <label>后跟截面<input name="heel" type="number" min="1" step="0.1" value="46" required></label>
+            <label>脚背截面<input name="instep" type="number" min="1" step="0.1" value="113" required></label>
+            <label>前掌截面<input name="ball" type="number" min="1" step="0.1" value="184" required></label>
+          </div>
+          <label class="confirm"><input name="confirm" type="checkbox" required>已确认单位、方向及使用授权</label>
+          <div class="import-actions"><button class="primary" type="submit">导入并比较</button><button type="button" id="removeLast" hidden>移除导入楦</button><output id="importStatus" role="status"></output></div>
+        </form>
+      </details>
+    </section>
+  </section>
+
+  <section class="panel report" id="report" aria-labelledby="report-title">
+    <div class="report-copy"><h2 id="report-title">三方案对照报告</h2><p>按当前足模比较图纸基线、只改站位和只改相机。</p><div id="reportLinks" role="status"></div></div>
+    <button type="button" id="makeReport">生成对照报告 <span aria-hidden="true">↓</span></button>
+  </section>
+
+  <section class="panel knowledge" id="knowledge" aria-labelledby="knowledge-title">
+    <div class="panel-heading"><h2 id="knowledge-title">鞋楦知识库</h2></div>
+    <p id="ruleSource" class="note"></p>
+    <div id="knowledgeBody"></div>
+  </section>
+</main>
+<footer class="footnote">DUCHAN <span>足部采集与鞋楦适配仿真</span></footer>
+</body>
+</html>
