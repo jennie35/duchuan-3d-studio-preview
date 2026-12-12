@@ -6,7 +6,7 @@ function shoePreview(canvas, setStatus=()=>{}) {
   const draw=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint()})};
   const views = {hero:[-.43,.9],side:[0,1.47],top:[-.10,.22]};
   let angle=-.43, tilt=.9, zoom=1, last=null, design, model=defaultShoe, side="R", bitmap=null, bitmapSource;
-  let decalAnchor, decalLayer, placementMode=false, placementCallback=()=>{};
+  let decalAnchor, decalLayer, decalLayerKey="", placementMode=false, placementCallback=()=>{};
   const shade=(hex,factor)=>"#"+[1,3,5].map(i=>Math.min(255,Math.round(parseInt(hex.slice(i,i+2),16)*factor)).toString(16).padStart(2,"0")).join("");
   function paint() {
     if (!design) return;
@@ -91,19 +91,24 @@ function shoePreview(canvas, setStatus=()=>{}) {
         // STL has no UV coordinates. Project the uploaded image onto every
         // visible upper triangle independently, so each triangle follows the
         // shoe surface instead of drawing one floating screen-space plane.
-        const textured=(mesh.map(face=>({...face,modelPoints:face.points,points:face.points.map(project),depth:face.points.reduce((sum,point)=>sum+project(point)[2],0)/3}))
-          .filter(face=>face.part==="upper").sort((a,b)=>a.depth-b.depth));
-        for(const face of textured){
-          const source=face.modelPoints.map(point=>sourcePoint(point));
-          const destination=face.points;
-          const matrix=affine(source[0],source[1],source[2],destination[0],destination[1],destination[2]);
-          if(!matrix)continue;
-          decalContext.save();
-          trace(destination);
-          decalContext.clip();
-          decalContext.transform(...matrix);
-          decalContext.drawImage(bitmap,0,0,imageWidth,imageHeight);
-          decalContext.restore();
+        const layerKey=[bitmapSource,design.x,design.y,design.scale,design.roll,angle,tilt,zoom,width,height,side,model].join("|");
+        if(decalLayerKey!==layerKey){
+          decalLayerKey=layerKey;
+          decalContext.clearRect(0,0,width,height);
+          const textured=(mesh.map(face=>({...face,modelPoints:face.points,points:face.points.map(project),depth:face.points.reduce((sum,point)=>sum+project(point)[2],0)/3}))
+            .filter(face=>face.part==="upper").sort((a,b)=>a.depth-b.depth));
+          for(const face of textured){
+            const source=face.modelPoints.map(point=>sourcePoint(point));
+            const destination=face.points;
+            const matrix=affine(source[0],source[1],source[2],destination[0],destination[1],destination[2]);
+            if(!matrix)continue;
+            decalContext.save();
+            trace(destination);
+            decalContext.clip();
+            decalContext.transform(...matrix);
+            decalContext.drawImage(bitmap,0,0,imageWidth,imageHeight);
+            decalContext.restore();
+          }
         }
       } else {
         decalContext.save();
@@ -217,7 +222,7 @@ function shoePreview(canvas, setStatus=()=>{}) {
       const item=shoeCatalog[model];
       const key=item?.mesh ? model+(item.leftMesh ? side : "") : model;
       if(meshKey!==key) {
-        meshKey=key;mesh=null;decalAnchor=undefined;
+        meshKey=key;mesh=null;decalAnchor=undefined;decalLayerKey="";
         setStatus(item?.mesh?"正在加载内置鞋模…":"");
         if(item?.mesh) loadShoeMesh(item,side).then(data=>{
           if(meshKey===key){mesh=data;setStatus("");draw()}
@@ -227,6 +232,7 @@ function shoePreview(canvas, setStatus=()=>{}) {
       }
       if(bitmapSource!==design.image) {
         bitmapSource=design.image;bitmap=null;
+        decalLayerKey="";
         if(bitmapSource) {
           const image=new Image(),source=bitmapSource;
           image.onload=()=>{if(source===bitmapSource){bitmap=image;paint()}};

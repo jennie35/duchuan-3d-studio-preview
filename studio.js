@@ -593,7 +593,7 @@ stickers.forEach(([name,image])=>{
   const button=document.createElement("button");button.type="button";button.className="sticker-card";button.setAttribute("aria-pressed","false");
   const previewImage=new Image();previewImage.src=image;previewImage.alt=name+"贴纸预览";
   const label=document.createElement("span");label.textContent=name;button.append(previewImage,label);stickerLibrary.append(button);
-  button.addEventListener("click",()=>{stickerReady=true;stickerLibrary.querySelectorAll("button").forEach(item=>item.setAttribute("aria-pressed","false"));button.setAttribute("aria-pressed","true");edit({image});preview.setPlacementMode?.((x,y)=>{if(stickerReady)edit({x,y})});$("placement-note").textContent="已选择「"+name+"」，请点击左侧鞋面放置贴纸。";});
+  button.addEventListener("click",()=>{stickerReady=true;stickerLibrary.querySelectorAll("button").forEach(item=>item.setAttribute("aria-pressed","false"));button.setAttribute("aria-pressed","true");edit({image});preview.setPlacementMode?.((x,y)=>{if(stickerReady){edit({x,y});$("placement-note").textContent="贴纸已放置，可继续调整大小或旋转。";}});$("placement-note").textContent="已选择「"+name+"」，请点击左侧鞋面放置贴纸。";});
 });
 let decalRequest=0;
 $("decal").addEventListener("change",async event=>{
@@ -618,7 +618,7 @@ $("decal").addEventListener("change",async event=>{
     bitmap.close();
     stickerReady=true;
     edit({image:canvas.toDataURL("image/png")},target);
-    preview.setPlacementMode?.((x,y)=>{if(stickerReady)edit({x,y})});
+    preview.setPlacementMode?.((x,y)=>{if(stickerReady){edit({x,y});$("placement-note").textContent="自定义贴纸已放置，可继续调整大小或旋转。";}});
     $("placement-note").textContent="已选择自定义贴纸，请点击左侧鞋面放置。";
   } catch(error) { if(request===decalRequest&&model===draft.model)$("notice").textContent=error.message; }
 });
