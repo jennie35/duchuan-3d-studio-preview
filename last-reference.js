@@ -34,7 +34,7 @@
 
   async function load() {
     const id = ++request;
-    link.href = "/models/openrun/OpenRun_" + size.value + "_LAST.stl";
+    link.href = "./models/openrun/OpenRun_" + size.value + "_LAST.stl";
     vertices = null;
     draw();
     status.textContent = "正在加载鞋楦…";

@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { GLTFLoader } from "/vendor/three/examples/jsm/loaders/GLTFLoader.js";
-import { RoomEnvironment } from "/vendor/three/examples/jsm/environments/RoomEnvironment.js";
+import { GLTFLoader } from "./vendor/three/examples/jsm/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "./vendor/three/examples/jsm/environments/RoomEnvironment.js";
 
 const views={hero:[.49,.34],side:[0,.10],top:[.18,1.21]};
 const loader=new GLTFLoader();
@@ -127,7 +127,7 @@ export function createExhibit(canvas,redraw,modelIds){
 
 function loadModel(id){
   if(!models.has(id)){
-    const pending=loader.loadAsync("/models/footwear/"+id+"-display.glb").then(asset=>{
+    const pending=loader.loadAsync("./models/footwear/"+id+"-display.glb").then(asset=>{
       asset.scene.traverse(object=>{
         if(object.isMesh){
           object.castShadow=true;

@@ -4,23 +4,23 @@ const shoeCatalog = {
   fig0: {title:"Presq Fig.(0)",subtitle:"低帮鞋 · 参考样件 US 10",version:"fig0-us10-preview-v1",
     sourceFile:"Fig.0_US10_R.3mf",
     designer:"Presq Studio",sourceLicense:"Standard Digital File License",
-    mesh:"/models/footwear/fig0.stl",soleHeight:.16},
+    mesh:"./models/footwear/fig0.stl",soleHeight:.16},
   streetwalks: {title:"CityStep 休闲运动鞋",subtitle:"一体式日常运动鞋",version:"streetwalks-preview-v1",
     sourceFile:"StreetWalksX1P1.3mf",
     designer:"DjangoCashflow",sourceLicense:"Standard Digital File License",
-    mesh:"/models/footwear/streetwalks.stl",markedSole:true},
+    mesh:"./models/footwear/streetwalks.stl",markedSole:true},
   voronoi: {title:"Voronoi Slides",subtitle:"镂空鞋面拖鞋 · V1",version:"voronoi-v1-preview-v1",
     sourceFile:"Voronoi+Slides+-+Test+Settings.3mf",
     designer:"tsandome",sourceLicense:"BY-NC-SA",originalDesigner:"MakerVerse Designs",
-    mesh:"/models/footwear/voronoi.stl",soleHeight:.14,decal:[0,.20]},
+    mesh:"./models/footwear/voronoi.stl",soleHeight:.14,decal:[0,.20]},
   a7: {title:"TPU A7",subtitle:"一体式 TPU 运动鞋",version:"a7-preview-v1",
     sourceFile:"27%+A7+zag+zig.3mf",
     designer:"潦草小狗爱吃雪糕",sourceLicense:"Standard Digital File License",
-    mesh:"/models/footwear/a7.stl",soleHeight:.14},
+    mesh:"./models/footwear/a7.stl",soleHeight:.14},
   whaleberry: {title:"Whaleberry 鲸莓",subtitle:"厚底套穿鞋 · 参考样件 EU 43",version:"whaleberry-eu43-preview-v1",
     sourceFile:"whaleberryEU43_H2D_0.4_PLAsupport.3mf",
     designer:"CloudBerry",sourceLicense:"Standard Digital File License",
-    mesh:"/models/footwear/whaleberry.stl",soleHeight:.19}
+    mesh:"./models/footwear/whaleberry.stl",soleHeight:.19}
 };
 const defaultShoe = Object.keys(shoeCatalog)[0];
 const shoeMeshRequests = new Map();
