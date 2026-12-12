@@ -14,6 +14,8 @@ const preview=shoePreview($("shoe"),message=>{
   $("mesh-status").textContent=message;
   $("mesh-status").hidden=!message;
 });
+let stickerReady=false;
+preview.setPlacementMode?.((x,y)=>{if(stickerReady)edit({x,y});});
 const reviewPreviews={L:shoePreview($("left-review")),R:shoePreview($("right-review"))};
 const controls=[...document.querySelectorAll("[data-design]")];
 const buttons=[...document.querySelectorAll("[data-side]")];
@@ -55,7 +57,7 @@ function updateNeighbors(){
     slot.model=id;
     const canvas=button.querySelector("canvas");
     canvas.style.visibility="hidden";
-    slot.viewer??=import("./home-preview.js").then(module=>module.createHomePreview(canvas,{interactive:false}));
+    slot.viewer??=import("/home-preview.js").then(module=>module.createHomePreview(canvas,{interactive:false}));
     slot.viewer.then(async viewer=>{
       if(slot.model!==id)return;
       await viewer.select(id);
@@ -88,7 +90,7 @@ function updateHomePreview(){
   const status=$("mesh-status");
   status.textContent="正在加载 "+item.title+"…";
   status.hidden=false;
-  homePreviewPromise??=import("./home-preview.js").then(module=>
+  homePreviewPromise??=import("/home-preview.js").then(module=>
     module.createHomePreview($("hero-shoe")));
   homePreviewPromise.then(async viewer=>{
     if(request!==showroomRequest)return;
@@ -483,7 +485,7 @@ cabinetDetail.addEventListener("close",()=>{
 
 function loadExhibitWorld(){
   if(exhibitWorldPromise)return;
-  exhibitWorldPromise=import("./home-preview.js")
+  exhibitWorldPromise=import("/home-preview.js")
     .then(({createExhibit})=>createExhibit(exhibitCanvas,scheduleExhibit,galleryModels))
     .then(world=>{
       exhibitWorld=world;
@@ -580,6 +582,19 @@ $("undo").addEventListener("click",()=>{
   if(item){draft.sides[side]=item;save();refresh()}
 });
 $("remove-decal").addEventListener("click",()=>edit({image:null}));
+const stickers=[
+  ["星轨","data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 100'%3E%3Crect width='160' height='100' rx='18' fill='%23f2c14e'/%3E%3Cpath d='M35 70 80 12l10 38 35-8-45 46-8-38z' fill='%231c355e'/%3E%3C/svg%3E"],
+  ["山形","data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 100'%3E%3Crect width='160' height='100' rx='18' fill='%23dce8df'/%3E%3Cpath d='m10 82 48-55 24 28 16-18 52 45z' fill='%234d7464'/%3E%3Cpath d='m58 27 12 27-12-8-10 11z' fill='%23fff'/%3E%3C/svg%3E"],
+  ["圆点","data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 100'%3E%3Crect width='160' height='100' rx='18' fill='%23edddd0'/%3E%3Cg fill='%23a64b35'%3E%3Ccircle cx='40' cy='30' r='13'/%3E%3Ccircle cx='85' cy='65' r='18'/%3E%3Ccircle cx='125' cy='30' r='9'/%3E%3C/g%3E%3C/svg%3E"],
+  ["闪电","data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 100'%3E%3Crect width='160' height='100' rx='18' fill='%2322292b'/%3E%3Cpath d='m92 8-54 52h35L55 96l67-60H87z' fill='%23f2c14e'/%3E%3C/svg%3E"]
+];
+const stickerLibrary=$("sticker-library");
+stickers.forEach(([name,image])=>{
+  const button=document.createElement("button");button.type="button";button.className="sticker-card";button.setAttribute("aria-pressed","false");
+  const previewImage=new Image();previewImage.src=image;previewImage.alt=name+"贴纸预览";
+  const label=document.createElement("span");label.textContent=name;button.append(previewImage,label);stickerLibrary.append(button);
+  button.addEventListener("click",()=>{stickerReady=true;stickerLibrary.querySelectorAll("button").forEach(item=>item.setAttribute("aria-pressed","false"));button.setAttribute("aria-pressed","true");edit({image});preview.setPlacementMode?.((x,y)=>{if(stickerReady)edit({x,y})});$("placement-note").textContent="已选择「"+name+"」，请点击左侧鞋面放置贴纸。";});
+});
 let decalRequest=0;
 $("decal").addEventListener("change",async event=>{
   const input=event.target,file=input.files[0],target=side;
@@ -601,7 +616,10 @@ $("decal").addEventListener("change",async event=>{
     canvas.height=Math.max(1,Math.round(bitmap.height*shrink));
     canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);
     bitmap.close();
+    stickerReady=true;
     edit({image:canvas.toDataURL("image/png")},target);
+    preview.setPlacementMode?.((x,y)=>{if(stickerReady)edit({x,y})});
+    $("placement-note").textContent="已选择自定义贴纸，请点击左侧鞋面放置。";
   } catch(error) { if(request===decalRequest&&model===draft.model)$("notice").textContent=error.message; }
 });
 
@@ -1005,6 +1023,60 @@ const photo=$("photo-canvas"),photoStatus=$("photo-status");
 let photoImage=null, corners=null, capturing=false, photoRequest=0;
 const photoForm=$("photo-form"), photoConfirm=$("photo-confirm");
 let pendingPhoto=null;
+const captureSlots=[
+  ["top","正上方"],["front-left","左前上方"],["front-right","右前上方"],["side-left","左侧中位"],
+  ["side-right","右侧中位"],["heel-left","左后方"],["heel-right","右后方"],["heel","后跟低位"]
+];
+let captureIndex=0,captureStream=null,captureFrames=[];
+const captureVideo=$("capture-video"),captureSlotsEl=$("capture-slots");
+function renderCaptureSlots(){
+  captureSlotsEl.replaceChildren(...captureSlots.map(([id,label],index)=>{
+    const item=document.createElement("button"); item.type="button"; item.className="capture-slot";
+    item.textContent=`${index+1} ${label}`; item.dataset.index=index; item.setAttribute("role","listitem");
+    item.classList.toggle("is-current",index===captureIndex); item.classList.toggle("is-done",Boolean(captureFrames[index]));
+    item.addEventListener("click",()=>{captureIndex=index;renderCaptureSlots();updateCaptureGuide();}); return item;
+  }));
+}
+function updateCaptureGuide(){
+  const [id,label]=captureSlots[captureIndex]??captureSlots[0];
+  $("capture-slot-label").textContent=`${label} · ${captureIndex+1} / ${captureSlots.length}`;
+  $("capture-guide").textContent=`请将${photoForm.elements.side.value==="L"?"左":"右"}脚完整放入轮廓内 · ${label}`;
+  $("capture-height").textContent=`高度：${id==="top"?"高位":"中/低位"}`;
+  $("capture-cover").textContent=captureFrames[captureIndex]?"覆盖：已记录":"覆盖：等待对齐";
+  $("capture-quality").textContent=captureFrames.length?`已完成 ${captureFrames.length} / ${captureSlots.length}`:"等待摄像头";
+  renderCaptureSlots();
+}
+async function stopCaptureCamera(){
+  captureStream?.getTracks().forEach(track=>track.stop()); captureStream=null; captureVideo.srcObject=null;
+  $("capture-start").disabled=false; $("capture-shot").disabled=true; $("capture-stop").disabled=true;
+}
+$("capture-start").addEventListener("click",async()=>{
+  try{
+    captureStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment",width:{ideal:1280},height:{ideal:1280}},audio:false});
+    captureVideo.srcObject=captureStream; await captureVideo.play();
+    $("capture-start").disabled=true; $("capture-shot").disabled=false; $("capture-stop").disabled=false;
+    $("capture-quality").textContent="请按轮廓对齐"; $("capture-still").textContent="稳定：请保持不动";
+  }catch(error){$("capture-quality").textContent="摄像头不可用，请选择照片文件";$("capture-guide").textContent="请允许摄像头权限，或使用下方照片选择";}
+});
+$("capture-stop").addEventListener("click",stopCaptureCamera);
+$("capture-shot").addEventListener("click",async()=>{
+  if(!captureVideo.videoWidth)return;
+  const canvas=document.createElement("canvas"); canvas.width=captureVideo.videoWidth; canvas.height=captureVideo.videoHeight;
+  canvas.getContext("2d").drawImage(captureVideo,0,0);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.9));
+  captureFrames[captureIndex]=new File([blob],`footscan-${photoForm.elements.side.value}-${String(captureIndex+1).padStart(2,"0")}.jpg`,{type:"image/jpeg"});
+  const next=captureFrames.findIndex((frame,index)=>!frame);
+  captureIndex=next<0?captureSlots.length-1:next; updateCaptureGuide();
+  $("capture-cover").textContent="覆盖：已记录"; $("capture-sharpness").textContent="清晰度：待重建校验";
+  if(captureFrames.filter(Boolean).length===captureSlots.length){
+    const transfer=new DataTransfer(); captureFrames.forEach(file=>transfer.items.add(file)); $("foot-photo").files=transfer.files;
+    $("foot-photo").dispatchEvent(new Event("change"));
+    $("photo-progress").textContent="已生成 8 个规范拍摄位。建议继续补拍到 30–60 张，再检查采集覆盖。";
+    $("photo-status").textContent="规范拍摄位已完成，请继续补拍或直接检查采集覆盖。";
+  }
+});
+photoForm.elements.side.addEventListener("change",()=>{captureFrames=[];captureIndex=0;updateCaptureGuide();});
+renderCaptureSlots(); updateCaptureGuide();
 
 function resetPhotoResult(){
   pendingPhoto=null;
@@ -1432,7 +1504,7 @@ function reportStatus(id,value){
 }
 
 async function loadConfirmationExample(){
-  publicExampleRequest??=fetch("./models/confirmation-demo/report.json").then(response=>{
+  publicExampleRequest??=fetch("/models/confirmation-demo/report.json").then(response=>{
     if(!response.ok)throw Error("无法读取本地公开样本");
     return response.json();
   });

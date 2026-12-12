@@ -69,6 +69,7 @@ main { max-width: 1510px; margin: auto; padding: clamp(22px, 4vw, 55px) clamp(18
 .stage-bottom .zoom { display: flex; align-items: center; gap: 7px; margin: 0; }
 .zoom input { width: 70px; margin: 0; }
 #shoe, #hero-shoe { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+.zoom-hint { color: var(--muted); font-size: .78rem; padding: 8px 10px; white-space: nowrap; }
 #shoe:active, #hero-shoe:active { cursor: grabbing; }
 .mesh-status { position: absolute; z-index: 3; top: 4rem; left: 50%; transform: translateX(-50%); padding: .5rem .75rem; background: var(--white); font-size: .82rem; }
 
@@ -171,6 +172,13 @@ button:disabled { opacity: .55; cursor: default; }
 .steps a[aria-current] { color: var(--ink); font-weight: 750; box-shadow: inset 0 -2px var(--ink); }
 .quiet, .text-link, .model-files { font-size: .85rem; }
 .placement-note { margin: 8px 0 4px; color: var(--muted); font-size: .78rem; line-height: 1.5; }
+.design-subtitle { margin: 18px 0 8px; font-size: .95rem; }
+.sticker-library { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.sticker-card { min-height: 72px; padding: 6px; border: 1px solid var(--line); background: var(--wash); cursor: pointer; }
+.sticker-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.sticker-card img { display: block; width: 100%; height: 48px; object-fit: contain; }
+.sticker-card span { display: block; margin-top: 4px; font-size: .7rem; color: var(--muted); }
+.custom-sticker { margin-top: 10px; }
 .quiet { margin-top: 12px; }
 .quiet a, .model-files a, .sources a { text-decoration: underline; text-underline-offset: .22em; }
 .model-files { display: flex; gap: 12px; flex-wrap: wrap; }
@@ -414,6 +422,12 @@ main[data-workflow-theme="cabinet"] {color-scheme:dark}
 .reference-size output {font-weight:650;white-space:pre-line;font-variant-numeric:tabular-nums}
 .capture-intro {border-left:3px solid var(--accent);padding:.8rem 1rem;background:rgba(235,198,145,.08);line-height:1.65}
 .capture-output {border-top:1px solid var(--line);padding-top:1rem;color:var(--muted);line-height:1.6}
+.footscan-capture{border:1px solid var(--line);padding:14px;margin:14px 0;background:rgba(15,12,10,.18)}
+.capture-heading{display:flex;justify-content:space-between;gap:12px;align-items:start}.capture-heading h2{margin:0;font-size:1.05rem}.capture-heading p{margin:.25rem 0 0;color:var(--muted)}
+#capture-quality{font-size:.8rem;color:var(--muted);padding:.3rem .55rem;border:1px solid var(--line)}
+.capture-view{position:relative;aspect-ratio:4/3;max-width:560px;background:#0c0b0a;overflow:hidden;margin:12px auto}.capture-view video{display:block;width:100%;height:100%;object-fit:cover}.capture-outline{position:absolute;inset:15% 28%;border:2px dashed #e8c18b;border-radius:48% 48% 35% 35% / 22% 22% 60% 60%;box-shadow:0 0 0 999px #09070655}.capture-outline span:before,.capture-outline span:after{content:"";position:absolute;top:8%;bottom:8%;width:1px;background:#e8c18b66}.capture-outline span:before{left:50%}.capture-outline span:after{display:none}.capture-guide{position:absolute;bottom:10px;left:0;right:0;text-align:center;color:#fff8ed;font-size:.82rem;text-shadow:0 1px 3px #000}
+.capture-checks{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.78rem;color:var(--muted);margin:8px 0}.capture-checks span{padding:3px 0}.capture-actions{display:flex;flex-wrap:wrap;gap:8px}.capture-actions button:disabled{opacity:.45}.capture-slots{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin-top:12px}.capture-slot{font-size:.68rem;padding:6px 2px;text-align:center;border:1px solid var(--line);color:var(--muted);background:transparent}.capture-slot.is-current{border-color:var(--accent);color:var(--ink)}.capture-slot.is-done{background:var(--accent);color:#241a13;border-color:var(--accent)}
+@media(max-width:600px){.capture-slots{grid-template-columns:repeat(4,1fr)}.capture-outline{inset:14% 22%}.capture-heading{display:block}.capture-heading output{display:inline-block;margin-top:7px}}
 
 .workbench[data-view="confirm"] {display:block}
 [data-view="confirm"] > .stage {display:none}
