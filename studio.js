@@ -96,7 +96,6 @@ function updateHomePreview(){
     await viewer.select(id);
     if(request===showroomRequest){
       displayedModel=id;
-      viewer.zoom(Number($("view-zoom").value));
     }
   }).catch(()=>{
     if(request===showroomRequest)fallbackModel=id;
@@ -382,8 +381,11 @@ const cabinetButtons=new Map(galleryModels.map((id,index)=>{
   return [id,button];
 }));
 const reducedExhibitMotion=matchMedia("(prefers-reduced-motion: reduce)");
-let exhibitMode="flat",exhibitFrame=0,exhibitWorld,exhibitWorldPromise;
-try { if(localStorage.getItem("duchan-exhibit-view")==="space") exhibitMode="space"; } catch {}
+let exhibitMode=wideShowroom.matches?"space":"flat",exhibitFrame=0,exhibitWorld,exhibitWorldPromise;
+try {
+  const savedView=localStorage.getItem("duchan-exhibit-view");
+  if(savedView==="space"||savedView==="flat") exhibitMode=savedView;
+} catch {}
 
 const exhibitTop=panel=>panel.getBoundingClientRect().top+scrollY;
 
@@ -566,11 +568,6 @@ buttons.forEach(button=>button.addEventListener("click",()=>{
 document.querySelectorAll("[data-angle]").forEach(button=>button.addEventListener("click",()=>{
   ($("home-panel").hidden||displayedModel!==galleryModels[galleryIndex]?preview:homePreview).view(button.dataset.angle);
 }));
-$("view-zoom").addEventListener("input",event=>{
-  const value=Number(event.target.value);
-  preview.zoom(value);
-  homePreview?.zoom(value);
-});
 document.querySelectorAll("[data-color]").forEach(button=>button.addEventListener("click",()=>edit({upper:button.dataset.color})));
 controls.forEach(input=>{
   const field=input.dataset.design;
