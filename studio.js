@@ -1090,15 +1090,18 @@ const photoForm=$("photo-form"), photoConfirm=$("photo-confirm");
 let pendingPhoto=null;
 const captureSlots=[
   ["top","正上方"],["front-left","左前上方"],["front-right","右前上方"],["side-left","左侧中位"],
-  ["side-right","右侧中位"],["heel-left","左后方"],["heel-right","右后方"],["heel","后跟低位"]
+  ["side-right","右侧中位"],["arch-left","左足弓低位"],["arch-right","右足弓低位"],["heel-left","左后方"],
+  ["heel-right","右后方"],["heel","后跟低位"]
 ];
-let captureIndex=0,captureStream=null,captureFrames=[];
+const captureShotsPerSlot=3;
+let captureIndex=0,captureStream=null,captureFrames=Array.from({length:captureSlots.length},()=>[]);
 const captureVideo=$("capture-video"),captureSlotsEl=$("capture-slots");
 function renderCaptureSlots(){
   captureSlotsEl.replaceChildren(...captureSlots.map(([id,label],index)=>{
     const item=document.createElement("button"); item.type="button"; item.className="capture-slot";
     item.textContent=`${index+1} ${label}`; item.dataset.index=index; item.setAttribute("role","listitem");
-    item.classList.toggle("is-current",index===captureIndex); item.classList.toggle("is-done",Boolean(captureFrames[index]));
+    item.textContent=`${index+1} ${label} · ${captureFrames[index].length}/${captureShotsPerSlot}`;
+    item.classList.toggle("is-current",index===captureIndex); item.classList.toggle("is-done",captureFrames[index].length>=captureShotsPerSlot);
     item.addEventListener("click",()=>{captureIndex=index;renderCaptureSlots();updateCaptureGuide();}); return item;
   }));
 }
@@ -1107,8 +1110,9 @@ function updateCaptureGuide(){
   $("capture-slot-label").textContent=`${label} · ${captureIndex+1} / ${captureSlots.length}`;
   $("capture-guide").textContent=`请将${photoForm.elements.side.value==="L"?"左":"右"}脚完整放入轮廓内 · ${label}`;
   $("capture-height").textContent=`高度：${id==="top"?"高位":"中/低位"}`;
-  $("capture-cover").textContent=captureFrames[captureIndex]?"覆盖：已记录":"覆盖：等待对齐";
-  $("capture-quality").textContent=captureFrames.length?`已完成 ${captureFrames.length} / ${captureSlots.length}`:"等待摄像头";
+  const total=captureFrames.reduce((sum,files)=>sum+files.length,0);
+  $("capture-cover").textContent=captureFrames[captureIndex].length?`覆盖：已记录 ${captureFrames[captureIndex].length}/${captureShotsPerSlot}`:"覆盖：等待对齐";
+  $("capture-quality").textContent=total?`已完成 ${total} 张 · 机位 ${captureIndex+1}/${captureSlots.length}`:"等待摄像头";
   renderCaptureSlots();
 }
 async function stopCaptureCamera(){
@@ -1129,18 +1133,20 @@ $("capture-shot").addEventListener("click",async()=>{
   const canvas=document.createElement("canvas"); canvas.width=captureVideo.videoWidth; canvas.height=captureVideo.videoHeight;
   canvas.getContext("2d").drawImage(captureVideo,0,0);
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.9));
-  captureFrames[captureIndex]=new File([blob],`footscan-${photoForm.elements.side.value}-${String(captureIndex+1).padStart(2,"0")}.jpg`,{type:"image/jpeg"});
-  const next=captureFrames.findIndex((frame,index)=>!frame);
-  captureIndex=next<0?captureSlots.length-1:next; updateCaptureGuide();
+  captureFrames[captureIndex].push(new File([blob],`footscan-${photoForm.elements.side.value}-${String(captureIndex+1).padStart(2,"0")}-${captureFrames[captureIndex].length+1}.jpg`,{type:"image/jpeg"}));
+  const currentCount=captureFrames[captureIndex].length;
+  if(currentCount>=captureShotsPerSlot){const next=captureFrames.findIndex(files=>files.length<captureShotsPerSlot);if(next>=0)captureIndex=next;}
+  updateCaptureGuide();
   $("capture-cover").textContent="覆盖：已记录"; $("capture-sharpness").textContent="清晰度：待重建校验";
-  if(captureFrames.filter(Boolean).length===captureSlots.length){
-    const transfer=new DataTransfer(); captureFrames.forEach(file=>transfer.items.add(file)); $("foot-photo").files=transfer.files;
+  const allFrames=captureFrames.flat();
+  if(allFrames.length>=captureSlots.length*captureShotsPerSlot){
+    const transfer=new DataTransfer(); allFrames.forEach(file=>transfer.items.add(file)); $("foot-photo").files=transfer.files;
     $("foot-photo").dispatchEvent(new Event("change"));
-    $("photo-progress").textContent="已生成 8 个规范拍摄位。建议继续补拍到 30–60 张，再检查采集覆盖。";
+    $("photo-progress").textContent="已完成 10 个规范机位，共 30 张照片。可继续在任意机位补拍，最多 60 张。";
     $("photo-status").textContent="规范拍摄位已完成，请继续补拍或直接检查采集覆盖。";
   }
 });
-photoForm.elements.side.addEventListener("change",()=>{captureFrames=[];captureIndex=0;updateCaptureGuide();});
+photoForm.elements.side.addEventListener("change",()=>{captureFrames=Array.from({length:captureSlots.length},()=>[]);captureIndex=0;updateCaptureGuide();});
 renderCaptureSlots(); updateCaptureGuide();
 
 function resetPhotoResult(){
