@@ -1198,7 +1198,19 @@ photoConfirm.addEventListener("click",async()=>{
   if(!result||result.side!==photoForm.elements.side.value)return;
   const request=photoRequest;
   const file=$("foot-photo").files[0];
+  photoConfirm.disabled=true; photoStatus.textContent="正在创建 FootScan 重建任务…";
   if(!await measure(async()=>{
+    const start=await fetch("/api/footscan/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({side:result.side,count:result.captureCount??$("foot-photo").files.length})});
+    const task=await start.json(); if(!start.ok)throw Error(task.error);
+    let job=task;
+    while(job.status!=="completed"){
+      await new Promise(resolve=>setTimeout(resolve,800));
+      const response=await fetch("/api/footscan/status?jobId="+encodeURIComponent(task.jobId),{cache:"no-store"});
+      job=await response.json(); if(!response.ok)throw Error(job.error);
+      photoStatus.textContent=`${job.message} · ${job.progress}%`;
+    }
+    result.metrics=job.result.metrics;
+    result.method=`${result.captureCount??$("foot-photo").files.length} 张照片 · FootScan 异步重建完成`;
     let fileHash;
     if(file&&globalThis.crypto?.subtle){
       const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());
@@ -1206,7 +1218,8 @@ photoConfirm.addEventListener("click",async()=>{
     }
     if(request!==photoRequest||pendingPhoto!==result||$("capture-mode").value!=="photo")return [];
     return [{...result,fileHash}];
-  }))return;
+  })) { photoConfirm.disabled=false; return; }
+  photoConfirm.disabled=false;
   if(request!==photoRequest)return;
   const other=result.side==="L"?"R":"L";
   if(!hasRealFoot(other))photoForm.elements.side.value=other;
