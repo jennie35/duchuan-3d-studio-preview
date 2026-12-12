@@ -154,6 +154,37 @@ function details(parent,title,line) {
   item.append(name,body);parent.append(item);
 }
 
+async function generateFootscanPair(){
+  const status=$("foot-generation-status"),button=$("start-footscan-generation");
+  const sides=["L","R"].filter(side=>draft.feet[side]);
+  if(!sides.length){status.textContent="请先完成至少一侧 FootScan 拍摄。";return;}
+  button.disabled=true; status.textContent="正在同时创建左右脚模型任务…";
+  try{
+    const jobs=await Promise.all(sides.map(async side=>{
+      const count=draft.feet[side].captureCount??30;
+      const response=await fetch("/api/footscan/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({side,count:Math.max(30,Math.min(60,count))})});
+      const value=await response.json(); if(!response.ok)throw Error(value.error); return value;
+    }));
+    const results=await Promise.all(jobs.map(async job=>{
+      let value=job;
+      while(value.status!=="completed"){
+        await new Promise(resolve=>setTimeout(resolve,700));
+        const response=await fetch("/api/footscan/status?jobId="+encodeURIComponent(job.jobId),{cache:"no-store"});
+        value=await response.json(); if(!response.ok)throw Error(value.error);
+        status.textContent=`左右脚模型生成中 · ${value.progress}%`;
+      }
+      return value;
+    }));
+    for(const result of results){
+      const foot=draft.feet[result.side];
+      draft.feet[result.side]={...foot,metrics:{...foot.metrics,...result.result.metrics},source:"FootScan 异步重建",method:"FootScan 异步重建完成",scanStatus:"completed"};
+    }
+    save(); refresh(); status.textContent="左右脚模型和足部测量已生成完成。";
+  }catch(error){status.textContent=error.message;}
+  finally{button.disabled=false;}
+}
+$("start-footscan-generation").addEventListener("click",generateFootscanPair);
+
 function renderFootConfirmation(assessment){
   const scan=$("foot-report-scan"),metricsBox=$("foot-report-metrics"),fit=$("foot-report-fit");
   if(!scan||!metricsBox||!fit)return;

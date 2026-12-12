@@ -422,6 +422,8 @@ main[data-workflow-theme="cabinet"] {color-scheme:dark}
 .reference-size output {font-weight:650;white-space:pre-line;font-variant-numeric:tabular-nums}
 .capture-intro {border-left:3px solid var(--accent);padding:.8rem 1rem;background:rgba(235,198,145,.08);line-height:1.65}
 .capture-output {border-top:1px solid var(--line);padding-top:1rem;color:var(--muted);line-height:1.6}
+.foot-confirmation{border-top:1px solid var(--line);margin-top:22px;padding-top:18px}.foot-confirmation-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}.foot-confirmation h2{margin:0 0 5px}.foot-confirmation .confirmation-grid{margin-top:14px;grid-template-columns:1fr}.foot-confirmation .confirmation-card{min-height:180px}.foot-confirmation .confirmation-card h3{font-size:1.12rem}
+@media(max-width:600px){.foot-confirmation-heading{display:block}.foot-confirmation-heading button{margin-top:8px;width:100%}}
 .customer-confirm{border:1px solid var(--line);padding:16px;margin:14px 0 22px;background:rgba(235,198,145,.08)}
 .customer-confirm h2{margin:0 0 12px}.customer-shoe-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}.customer-shoe-card{border:1px solid var(--line);padding:10px;background:rgba(0,0,0,.12)}.customer-shoe-card canvas{width:100%;height:180px;display:block}.customer-shoe-card h3{margin:6px 0 2px}.customer-shoe-card p{margin:0;color:var(--muted)}
 @media(max-width:600px){.customer-shoe-summary{grid-template-columns:1fr}.customer-shoe-card canvas{height:150px}}
