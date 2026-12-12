@@ -6,7 +6,7 @@ function shoePreview(canvas, setStatus=()=>{}) {
   const draw=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint()})};
   const views = {hero:[-.43,.9],side:[0,1.47],top:[-.10,.22]};
   let angle=-.43, tilt=.9, zoom=1, last=null, design, model=defaultShoe, side="R", bitmap=null, bitmapSource;
-  let decalAnchor, decalLayer;
+  let decalAnchor, decalLayer, placementMode=false, placementCallback=()=>{};
   const shade=(hex,factor)=>"#"+[1,3,5].map(i=>Math.min(255,Math.round(parseInt(hex.slice(i,i+2),16)*factor)).toString(16).padStart(2,"0")).join("");
   function paint() {
     if (!design) return;
@@ -58,6 +58,26 @@ function shoePreview(canvas, setStatus=()=>{}) {
       if(!anchor)return;
       const [x,y,z]=anchor;
       const p=project(anchor), right=project([x+.22,y,z]), down=project([x,y,z-.22]);
+      const ratio=bitmap?Math.min(125/bitmap.width,67/bitmap.height):1;
+      const imageWidth=bitmap?bitmap.width*ratio*design.scale:0,imageHeight=bitmap?bitmap.height*ratio*design.scale:0;
+      const rotate=(u,v)=>{
+        const r=design.roll*Math.PI/180,cos=Math.cos(r),sin=Math.sin(r);
+        return [u*cos-v*sin,u*sin+v*cos];
+      };
+      const sourcePoint=point=>{
+        const local=rotate((point[0]-x)*70/.22,(z-point[2])*70/.22);
+        return [local[0]+imageWidth/2,local[1]+imageHeight/2];
+      };
+      const affine=(a,b,c,A,B,C)=>{
+        const det=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+        if(Math.abs(det)<.0001)return null;
+        const ia=(c[1]-a[1])/det,ib=(a[1]-c[1])/det,ic=(b[1]-a[1])/det,id=(b[0]-a[0])/det;
+        return [
+          ia*(B[0]-A[0])+ib*(C[0]-A[0]), ia*(B[1]-A[1])+ib*(C[1]-A[1]),
+          ic*(B[0]-A[0])+id*(C[0]-A[0]), ic*(B[1]-A[1])+id*(C[1]-A[1]),
+          A[0],A[1]
+        ];
+      };
       let decalContext=ctx;
       if(solid){
         decalLayer??=document.createElement("canvas");
@@ -67,8 +87,27 @@ function shoePreview(canvas, setStatus=()=>{}) {
         decalContext.setTransform(dpr,0,0,dpr,0,0);
         decalContext.clearRect(0,0,width,height);
       }
-      decalContext.save();
-      if(!solid){
+      if(bitmap&&solid){
+        // STL has no UV coordinates. Project the uploaded image onto every
+        // visible upper triangle independently, so each triangle follows the
+        // shoe surface instead of drawing one floating screen-space plane.
+        const textured=(mesh.map(face=>({...face,modelPoints:face.points,points:face.points.map(project),depth:face.points.reduce((sum,point)=>sum+project(point)[2],0)/3}))
+          .filter(face=>face.part==="upper").sort((a,b)=>a.depth-b.depth));
+        for(const face of textured){
+          const source=face.modelPoints.map(point=>sourcePoint(point));
+          const destination=face.points;
+          const matrix=affine(source[0],source[1],source[2],destination[0],destination[1],destination[2]);
+          if(!matrix)continue;
+          decalContext.save();
+          trace(destination);
+          decalContext.clip();
+          decalContext.transform(...matrix);
+          decalContext.drawImage(bitmap,0,0,imageWidth,imageHeight);
+          decalContext.restore();
+        }
+      } else {
+        decalContext.save();
+        if(!solid){
         const silhouette=new Path2D();
         for(const face of visible) {
           const signed=face.points.reduce((area,[x,y],i)=>{
@@ -81,23 +120,19 @@ function shoePreview(canvas, setStatus=()=>{}) {
           silhouette.closePath();
         }
         decalContext.clip(silhouette);
+        }
+        const mirror=right[0]<p[0]?-1:1;
+        decalContext.transform((right[0]-p[0])*mirror/70,(right[1]-p[1])*mirror/70,(down[0]-p[0])/70,(down[1]-p[1])/70,p[0],p[1]);
+        decalContext.rotate(design.roll*Math.PI/180);
+        decalContext.scale(design.scale,design.scale);
+        if(design.text) {
+          decalContext.fillStyle="#fff";decalContext.strokeStyle="#172018";decalContext.lineWidth=2;decalContext.textAlign="center";
+          decalContext.font="bold 19px system-ui";
+          decalContext.strokeText(design.text,0,bitmap?39:7,190);
+          decalContext.fillText(design.text,0,bitmap?39:7,190);
+        }
+        decalContext.restore();
       }
-      const mirror=right[0]<p[0]?-1:1;
-      decalContext.transform((right[0]-p[0])*mirror/70,(right[1]-p[1])*mirror/70,(down[0]-p[0])/70,(down[1]-p[1])/70,p[0],p[1]);
-      decalContext.rotate(design.roll*Math.PI/180);
-      decalContext.scale(design.scale,design.scale);
-      if(bitmap) {
-        const ratio=Math.min(125/bitmap.width,67/bitmap.height);
-        const w=bitmap.width*ratio,h=bitmap.height*ratio;
-        decalContext.drawImage(bitmap,-w/2,-h/2-(design.text?12:0),w,h);
-      }
-      if(design.text) {
-        decalContext.fillStyle="#fff";decalContext.strokeStyle="#172018";decalContext.lineWidth=2;decalContext.textAlign="center";
-        decalContext.font="bold 19px system-ui";
-        decalContext.strokeText(design.text,0,bitmap?39:7,190);
-        decalContext.fillText(design.text,0,bitmap?39:7,190);
-      }
-      decalContext.restore();
       if(solid){
         decalContext.globalCompositeOperation="destination-in";
         decalContext.drawImage(solid,0,0,width,height);
@@ -137,6 +172,17 @@ function shoePreview(canvas, setStatus=()=>{}) {
 
   canvas.addEventListener("pointerdown",e=>{
     if(last!==null||e.button!==0)return;
+    if(placementMode){
+      const rect=canvas.getBoundingClientRect();
+      const scale=Math.min(rect.width*.40,rect.height*.74)*zoom;
+      const x=Math.max(-1,Math.min(1,(e.clientX-rect.left-rect.width*.5)/Math.max(1,scale)));
+      const y=Math.max(-1,Math.min(1,(rect.height*.58-(e.clientY-rect.top))/Math.max(1,scale)));
+      placementCallback(x,y);
+      placementMode=false;
+      canvas.style.cursor="grab";
+      e.preventDefault();
+      return;
+    }
     last={id:e.pointerId,x:e.clientX,y:e.clientY};
     canvas.setPointerCapture(e.pointerId);
   });
@@ -149,6 +195,12 @@ function shoePreview(canvas, setStatus=()=>{}) {
   for(const type of ["pointerup","pointercancel","lostpointercapture"]){
     canvas.addEventListener(type,e=>{if(last?.id===e.pointerId)last=null});
   }
+  canvas.addEventListener("wheel",e=>{
+    e.preventDefault();
+    const delta=Math.max(-120,Math.min(120,e.deltaY));
+    zoom=Math.max(.7,Math.min(1.35,zoom*Math.exp(-delta*.0015)));
+    draw();
+  },{passive:false});
   canvas.addEventListener("keydown",e=>{
     const horizontal=["ArrowLeft","ArrowRight"].includes(e.key);
     const vertical=canvas.id==="gallery-model"&&["ArrowUp","ArrowDown"].includes(e.key);
@@ -184,6 +236,7 @@ function shoePreview(canvas, setStatus=()=>{}) {
       paint();
     },
     view(name){[angle,tilt]=views[name];paint()},
-    zoom(value){zoom=value;paint()}
+    zoom(value){zoom=value;paint()},
+    setPlacementMode(callback){placementCallback=callback||(()=>{});placementMode=Boolean(callback);canvas.style.cursor=placementMode?"crosshair":"grab";}
   };
 }
