@@ -57,7 +57,7 @@ function updateNeighbors(){
     slot.model=id;
     const canvas=button.querySelector("canvas");
     canvas.style.visibility="hidden";
-    slot.viewer??=import("./home-preview.js").then(module=>module.createHomePreview(canvas,{interactive:false}));
+    slot.viewer??=import("/home-preview.js").then(module=>module.createHomePreview(canvas,{interactive:false}));
     slot.viewer.then(async viewer=>{
       if(slot.model!==id)return;
       await viewer.select(id);
@@ -90,7 +90,7 @@ function updateHomePreview(){
   const status=$("mesh-status");
   status.textContent="正在加载 "+item.title+"…";
   status.hidden=false;
-  homePreviewPromise??=import("./home-preview.js").then(module=>
+  homePreviewPromise??=import("/home-preview.js").then(module=>
     module.createHomePreview($("hero-shoe")));
   homePreviewPromise.then(async viewer=>{
     if(request!==showroomRequest)return;
@@ -485,7 +485,7 @@ cabinetDetail.addEventListener("close",()=>{
 
 function loadExhibitWorld(){
   if(exhibitWorldPromise)return;
-  exhibitWorldPromise=import("./home-preview.js")
+  exhibitWorldPromise=import("/home-preview.js")
     .then(({createExhibit})=>createExhibit(exhibitCanvas,scheduleExhibit,galleryModels))
     .then(world=>{
       exhibitWorld=world;
@@ -987,8 +987,16 @@ function fitAssessment(){
   return Object.fromEntries(["L","R"].map(side=>{
     const foot=draft.feet[side];
     if(!foot)return [side,{text:"请先完成该脚的测量。"}];
-    const eligible=refs.filter(row=>!row.side||row.side===side);
-    if(!eligible.length)return [side,{text:"请先录入该侧鞋内腔参考。"}];
+    let eligible=refs.filter(row=>!row.side||row.side===side);
+    if(!eligible.length){
+      const length=Number(foot.metrics.length),size=referenceEuropeanSize(length);
+      const clearance=Object.fromEntries(Object.entries(targets).map(([key,value])=>[key,value]));
+      const fallback={size:size?`EU ${size}`:"按足长推荐",kind:"auto",length:length+targets.length,
+        ball:Number(foot.metrics.ball||0)+targets.ball,heel:Number(foot.metrics.heel||0)+targets.heel,
+        instep:Number(foot.metrics.instep||0)+targets.instep};
+      return [side,{size:fallback.size,reference:fallback,clearance,review:[],missing:Object.keys(metrics).filter(key=>!Number.isFinite(foot.metrics[key])),uncertain:[],sampledSections:{},ranked:[{reference:fallback,clearance,score:0}],manualChoice:false,
+        text:`${fallback.size} · 根据${names[side]}足扫尺寸自动推荐 · ${formatFitClearance(clearance)}`}];
+    }
     const uncertain=Object.keys(metrics).filter(key=>sectionNeedsReview(foot.sections?.[key]));
     const keys=Object.keys(metrics).filter(key=>Number.isFinite(foot.metrics[key])&&!uncertain.includes(key));
     if(!keys.length)return [side,{text:"没有可用于适配的尺寸，请复核足扫。"}];
@@ -1180,6 +1188,7 @@ photoConfirm.addEventListener("click",async()=>{
   $("foot-photo").value="";
   $("foot-photo").dispatchEvent(new Event("change"));
   photoStatus.textContent=hasRealFoot(other) ? "左右脚实测尺寸均已录入。" : `${names[result.side]}已保存，请继续拍摄${names[other]}。`;
+  if(hasRealFoot("L")&&hasRealFoot("R")) location.hash="#confirm";
 });
 const volumeZones={heel:"后跟",instep:"中足与脚背",ball:"前掌",toe:"足趾"};
 function volumeReportIssue(side,report,assessment){
@@ -1470,8 +1479,35 @@ function renderReportFit(parent,assessment,volume){
   }
 }
 
+function renderCustomerSummary(assessment=fitAssessment()){
+  const box=$("customer-shoe-summary"); if(!box)return;
+  box.replaceChildren();
+  for(const index of ["L","R"]){
+    const card=document.createElement("article"),canvas=document.createElement("canvas"),title=document.createElement("h3"),meta=document.createElement("p");
+    card.className="customer-shoe-card"; canvas.setAttribute("aria-label",names[index]+"专属鞋预览"); title.textContent=names[index].replace("脚","鞋");
+    const foot=draft.feet[index],size=assessment[index]?.size??"待测量";
+    meta.textContent=`推荐鞋码 ${size}`+(foot?.metrics?.length?` · 足长 ${Number(foot.metrics.length).toFixed(1)} mm`:"");
+    card.append(canvas,title,meta); box.append(card);
+    reviewPreviews[index].show(draft.sides[index],index,draft.model);
+    const source=$(index==="L"?"left-review":"right-review");
+    if(source){canvas.width=source.width;canvas.height=source.height;canvas.getContext("2d").drawImage(source,0,0,canvas.width,canvas.height);}
+  }
+}
+
+$("generate-fit-file").addEventListener("click",()=>{
+  const assessment=fitAssessment();
+  if(["L","R"].some(index=>!draft.feet[index])){
+    $("generate-fit-status").textContent="请先完成左右脚拍摄。"; return;
+  }
+  const payload={schema:"duchan-print-fit-v1",product:draft.model,createdAt:new Date().toISOString(),shoes:draft.sides,feet:draft.feet,sizes:{L:assessment.L.size,R:assessment.R.size},fit:assessment,format:{preview:"GLB",manufacturing:"STL/3MF"}};
+  const uri=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}));
+  const link=document.createElement("a"); link.href=uri; link.download=`DUCHAN-${draft.model}-专属打印参数.json`; link.click(); setTimeout(()=>URL.revokeObjectURL(uri),1000);
+  $("generate-fit-status").textContent="专属打印参数文件已生成。技术端可据此生成 STL / 3MF 打印文件。";
+});
+
 function renderConfirmationReport(assessment=fitAssessment()){
   const scan=$("report-scan"),pressure=$("report-pressure"),fit=$("report-fit");
+  renderCustomerSummary(assessment);
   for(const panel of [scan,pressure,fit])panel.replaceChildren();
   reportTabs.forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.reportSide===reportSide)));
   $("report-pressure-controls").hidden=reportExample;
