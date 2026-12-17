@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>兜川三维 · 定制工作室</title>
-<link rel="stylesheet" href="./studio.css">
+<link rel="stylesheet" href="./studio.css?v=1217a">
 <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.min.js"}}</script>
-<script src="./shoe-library.js" defer></script><script src="./shoe-mesh.js" defer></script><script src="./shoe-preview.js" defer></script><script src="./fit-sections.js" defer></script><script src="./foot-photo.js" defer></script><script src="./studio.js" defer></script>
+<script src="./shoe-library.js" defer></script><script src="./shoe-mesh.js" defer></script><script src="./shoe-preview.js" defer></script><script src="./fit-sections.js" defer></script><script src="./foot-photo.js" defer></script><script src="./studio.js?v=1217a" defer></script>
 </head>
 <body>
 <header id="studio-header"><a class="brand" href="#home"><img src="./studio-brand.png" alt="兜川三维标志"><span>兜川三维<small>定制工作室</small></span></a>
@@ -68,6 +68,7 @@
 <section id="measure-panel" hidden><h1>测量足部</h1>
 <input id="capture-mode" type="hidden" value="photo">
 <form id="photo-form">
+<p id="scan-host-note" class="capture-intro" hidden>公开页可拍摄和选图。重建需要在同一台电脑启动本机服务（端口 62155）。照片只传给本机窗口，请在那里确认开始。手机端请用系统相机拍照并将原图传到电脑。</p>
 <p id="photo-progress" aria-live="polite"></p>
 <p class="capture-intro"><strong>FootScan 多照片采集</strong><br>保持一只脚静止，手机沿脚部缓慢环绕拍摄 30–60 张。按低位、中位、高位覆盖脚趾、足弓、两侧和后跟，相邻照片保持约 70% 重叠。避免闪光、阴影和反光。</p>
 <label>侧别<select name="side"><option value="L">左脚</option><option value="R">右脚</option></select></label>
@@ -78,11 +79,14 @@
 <div class="capture-actions"><button type="button" id="capture-start">打开摄像头</button><button type="button" id="capture-shot" disabled>拍摄当前角度</button><button type="button" id="capture-stop" disabled>停止摄像头</button></div>
 <div id="capture-slots" class="capture-slots" role="list" aria-label="足部拍摄位置"></div>
 </section>
-<label>拍摄或选择 FootScan 照片<input id="foot-photo" type="file" accept="image/*" capture="environment" multiple required></label>
-<canvas id="photo-canvas" hidden aria-label="足部照片与标注"></canvas>
+<label>选择同一只脚的 30–60 张照片<input id="foot-photo" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label>
+<canvas id="photo-canvas" hidden aria-label="首张照片预览"></canvas>
 <p id="photo-status" role="status"></p>
-<div class="inline"><button type="button" id="photo-corners" hidden>手动标记纸角</button><button type="submit">检查采集覆盖</button></div>
-<button type="button" id="photo-confirm" hidden>确认并保存采集记录</button>
+<fieldset class="scan-modes"><legend>重建模式</legend>
+<label><input type="radio" name="scanMode" value="quick" checked>快速重建<small>CPU · 多视角轮廓融合</small></label>
+<label><input type="radio" name="scanMode" value="dense">精细重建<small>GPU · FootScan + COLMAP</small></label>
+</fieldset>
+<button type="submit" class="primary" id="photo-confirm">上传并重建当前脚</button>
 </form>
 <form id="manual-foot-form" hidden>
 <p>自然站立，测量后跟至最长脚趾的距离和前掌最宽处。保存会替换该侧当前测量。</p>
@@ -111,15 +115,20 @@
 <button type="button" id="sample" hidden>使用双脚示例</button>
 <div id="measurements"></div>
 <section id="foot-confirmation" class="foot-confirmation" aria-labelledby="foot-confirmation-title">
-<div class="foot-confirmation-heading"><h2 id="foot-confirmation-title">足型与适配报告</h2><button type="button" class="primary" id="start-footscan-generation">开始生成左右脚模型</button></div>
-<p class="quiet">拍摄完成后，这里会显示足扫模型、足部尺寸、推荐鞋码和需要复核的差异。</p>
+<div class="foot-confirmation-heading"><h2 id="foot-confirmation-title">足型与适配报告</h2></div>
 <p id="foot-generation-status" class="confirmation-note" role="status"></p>
+<progress id="scan-progress" aria-label="足部重建进度" hidden max="100"></progress>
+<div id="scan-timing" hidden>
+<span>已用时间<strong id="scan-elapsed"></strong></span>
+<span>预计剩余<strong id="scan-eta"></strong></span>
+</div>
+<button id="scan-cancel" type="button" hidden>取消重建</button>
 <div id="foot-confirmation-grid" class="confirmation-grid">
 <article class="confirmation-card"><h3>足扫模型</h3><div id="foot-report-scan"></div></article>
 <article class="confirmation-card"><h3>足部尺寸</h3><div id="foot-report-metrics"></div></article>
 <article class="confirmation-card"><h3>足型与鞋楦适配</h3><div id="foot-report-fit"></div></article>
 </div></section>
-<p class="capture-output" hidden><strong>保存格式</strong>　照片采集记录保存为 JSON；FootScan 重建完成后生成 PLY 足部网格和 STL 适配模型，尺寸与采集质量一并写入当前方案。</p>
+<p class="quiet">请及时下载 PLY。服务仅在内存中保留最近 8 次任务，重启后失效。</p>
 <section class="workflow-section" hidden><h2>转移足型档案</h2>
 <p>档案包含可用于适配的左右脚尺寸。三维复核仍需原始足扫。导入会替换档案所包含侧别的当前测量。</p>
 <div class="inline"><button type="button" id="export-foot-profile">下载尺寸档案</button>

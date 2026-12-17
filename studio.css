@@ -698,3 +698,14 @@ main[data-workflow-theme="cabinet"] {color-scheme:dark}
   [data-exhibit="space"] #process li:nth-child(3) { border-inline-start: 0; }
   [data-exhibit="space"] #process li:nth-child(n+3) { border-top: 1px solid var(--line); }
 }
+#foot-confirmation{scroll-margin-top:90px}
+.scan-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0;border:0;margin:16px 0;min-width:0}
+.scan-modes legend{padding:0;margin-bottom:8px}
+#photo-form .scan-modes label{display:block;border:1px solid var(--line);padding:14px;cursor:pointer;color:inherit}
+#photo-form .scan-modes label:has(:checked){box-shadow:inset 0 0 0 2px currentColor}
+#photo-form .scan-modes input{appearance:auto;width:16px;height:16px;vertical-align:middle;margin:0 8px 3px 0;accent-color:#a27849}
+.scan-modes small{display:block;font-size:.78rem;opacity:.85;margin-top:6px}
+#scan-progress{display:block;width:100%;accent-color:#b98b53;height:12px;margin:8px 0 12px}
+#scan-timing{display:grid;grid-template-columns:1fr 1fr;margin-bottom:18px;font-size:.85rem}
+#scan-timing strong{display:block;font-size:1.12rem;font-variant-numeric:tabular-nums}
+@media(max-width:480px){.scan-modes{grid-template-columns:1fr}}

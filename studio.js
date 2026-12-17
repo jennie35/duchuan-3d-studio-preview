@@ -154,49 +154,119 @@ function details(parent,title,line) {
   item.append(name,body);parent.append(item);
 }
 
-async function generateFootscanPair(){
-  const status=$("foot-generation-status"),button=$("start-footscan-generation");
-  const sides=["L","R"].filter(side=>draft.feet[side]);
-  if(!sides.length){status.textContent="请先完成至少一侧 FootScan 拍摄。";return;}
-  button.disabled=true; status.textContent="正在同时创建左右脚模型任务…";
-  try{
-    const jobs=await Promise.all(sides.map(async side=>{
-      const count=draft.feet[side].captureCount??30;
-      const response=await fetch("/api/footscan/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({side,count:Math.max(30,Math.min(60,count))})});
-      const value=await response.json(); if(!response.ok)throw Error(value.error); return value;
-    }));
-    const results=await Promise.all(jobs.map(async job=>{
-      let value=job;
-      while(value.status!=="completed"){
-        await new Promise(resolve=>setTimeout(resolve,700));
-        const response=await fetch("/api/footscan/status?jobId="+encodeURIComponent(job.jobId),{cache:"no-store"});
-        value=await response.json(); if(!response.ok)throw Error(value.error);
-        status.textContent=`左右脚模型生成中 · ${value.progress}%`;
-      }
-      return value;
-    }));
-    for(const result of results){
-      const foot=draft.feet[result.side];
-      draft.feet[result.side]={...foot,metrics:{...foot.metrics,...result.result.metrics},source:"FootScan 异步重建",method:"FootScan 异步重建完成",scanStatus:"completed"};
-    }
-    save(); refresh(); status.textContent="左右脚模型和足部测量已生成完成。";
-  }catch(error){status.textContent=error.message;}
-  finally{button.disabled=false;}
+const photoScans={};
+function displayScan(job){
+  photoScans[job.side]=job;
+  refresh();
 }
-$("start-footscan-generation").addEventListener("click",generateFootscanPair);
+
+async function showPhotoMesh(panel,link,dense){
+  try{
+    const [T,response]=await Promise.all([import("three"),fetch(link.href)]);
+    if(!response.ok)return;
+    const [header,body]=(await response.text()).replaceAll("\r","").split("end_header\n");
+    const count=Number(header.match(/element vertex (\d+)/)[1]);
+    const rows=body.trim().split("\n");
+    if(!panel.isConnected)return;
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute("position",new T.Float32BufferAttribute(rows.slice(0,count).flatMap(row=>row.trim().split(/\s+/).slice(0,3).map(Number)),3));
+    geometry.setIndex(rows.slice(count).flatMap(row=>row.trim().split(/\s+/).slice(1,4).map(Number)));
+    geometry.center();
+    geometry.computeVertexNormals();
+    const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
+    renderer.setSize(800,560,false);
+    const canvas=renderer.domElement;
+    canvas.style.cssText="width:100%;height:auto;touch-action:none;cursor:grab";
+    canvas.tabIndex=0;
+    canvas.setAttribute("aria-label","足部外形网格，拖动或用方向键旋转");
+    const scene=new T.Scene(),camera=new T.OrthographicCamera(-86,86,60.2,-60.2,1,600);
+    camera.position.z=300;
+    const material=new T.MeshStandardMaterial({color:0xe3b991,roughness:.82,side:T.DoubleSide});
+    const mesh=new T.Mesh(geometry,material);
+    mesh.rotation.set(-Math.PI/2,0,-Math.PI/2);
+    const pivot=new T.Group();
+    pivot.rotation.set(.48,-.42,0);
+    pivot.add(mesh);
+    const light=new T.DirectionalLight(0xfff6ea,2.3);
+    light.position.set(-2,4,2);
+    scene.add(pivot,light,new T.HemisphereLight(0xfffafa,0x82756f,1.4));
+    function rotate(dx,dy){
+      pivot.rotation.y+=dx*.012;
+      pivot.rotation.x+=dy*.012;
+      renderer.render(scene,camera);
+    }
+    canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId);
+    canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))rotate(e.movementX,e.movementY);};
+    canvas.onkeydown=e=>{
+      if(e.key.startsWith("Arrow")){
+        e.preventDefault();
+        rotate(e.key==="ArrowLeft"?-12:e.key==="ArrowRight"?12:0,e.key==="ArrowUp"?-12:e.key==="ArrowDown"?12:0);
+      }
+    };
+    canvas.addEventListener("wheel",event=>{
+      event.preventDefault();
+      camera.zoom=Math.min(3,Math.max(.65,camera.zoom*Math.exp(-event.deltaY*.001)));
+      camera.updateProjectionMatrix();
+      rotate(0,0);
+    },{passive:false});
+    rotate(0,0);
+    const cloud=panel.querySelector("canvas");
+    if(dense&&cloud){
+      const toggle=document.createElement("button");
+      toggle.type="button";
+      toggle.textContent="查看点云抽样";
+      cloud.hidden=true;
+      toggle.onclick=()=>{
+        canvas.hidden=!canvas.hidden;
+        cloud.hidden=!canvas.hidden;
+        toggle.textContent=canvas.hidden?"查看三维网格":"查看点云抽样";
+      };
+      panel.append(canvas,toggle);
+    }else panel.replaceChildren(canvas);
+    const observer=new MutationObserver(()=>{
+      if(panel.isConnected)return;
+      observer.disconnect();
+      geometry.dispose();material.dispose();renderer.dispose();
+    });
+    observer.observe($("foot-report-scan"),{childList:true});
+  }catch{ /* Keep the interactive point cloud on devices without WebGL. */ }
+}
 
 function renderFootConfirmation(assessment){
   const scan=$("foot-report-scan"),metricsBox=$("foot-report-metrics"),fit=$("foot-report-fit");
   if(!scan||!metricsBox||!fit)return;
   for(const box of [scan,metricsBox,fit])box.replaceChildren();
-  const sides=["L","R"].filter(side=>draft.feet[side]);
+  const sides=["L","R"].filter(side=>photoScans[side]||draft.feet[side]);
   if(!sides.length){
-    reportMessage(scan,"完成左右脚拍摄后显示足扫模型。");
-    reportMessage(metricsBox,"等待足部测量。");
-    reportMessage(fit,"等待足部测量。");
+    reportMessage(scan,"选择单侧照片后点击「上传并重建当前脚」。");
+    reportMessage(metricsBox,"照片重建仅提供相对比例。");
+    reportMessage(fit,"需先校准真实尺寸。");
     return;
   }
   for(const side of sides){
+    const job=photoScans[side];
+    if(job){
+      const data=job.result;
+      reportMessage(scan,names[side]+" · 拖动旋转足部外形");
+      scan.append(footScanPreview(side,data.previewPoints,false,{compact:true,pointColor:exhibitMode==="space"?"#ead0a3":"#386b5b"}));
+      const link=document.createElement("a");
+      link.href="/api/footscan/mesh?jobId="+encodeURIComponent(job.jobId);
+      link.download="foot-"+side+".ply";
+      link.textContent="下载 "+names[side]+" PLY 网格（无毫米标定）";
+      void showPhotoMesh(scan.lastElementChild,link,job.mode==="dense");
+      scan.append(link);
+      if(job.mode==="dense"){
+        const points=link.cloneNode();
+        points.href=link.href.replace("/mesh?","/points?");
+        points.download="foot-"+side+"-points.ply";
+        points.textContent="下载稠密点云";
+        scan.append("　",points);
+        reportMessage(scan,`精细重建 · ${data.registered}/${job.count} 个视角 · ${data.points} 个足部点 · ${data.faces} 个三角面`);
+      }else reportMessage(scan,`定位 ${data.registered}/${job.count} 张 · 融合 ${data.views} 个轮廓 · ${data.faces} 个三角面 · 重投影误差 ${data.error} px`);
+      reportMessage(metricsBox,names[side]+" · 缺少已知尺度，无法确定毫米尺寸和鞋码。");
+      reportMessage(fit,names[side]+" · 接地足底和遮挡部分未经测量。未用于生产或鞋楦匹配。");
+      continue;
+    }
     const foot=draft.feet[side],title=document.createElement("h4"); title.textContent=names[side];
     metricsBox.append(title);
     const list=document.createElement("dl"); list.className="confirmation-clearances";
@@ -600,6 +670,10 @@ function route() {
   $("process").hidden=active!=="home";
   showExhibitSpace(active==="home");
   if(showPublicExample)void loadConfirmationExample();
+  if(active==="measure"&&model==="result"&&/^[a-f0-9]{32}$/.test(section)&&!photoConfirm.disabled){
+    runPhotoScan({id:section});
+    return;
+  }
   if(active==="confirm"&&section==="production-review"){
     $("production-review").open=true;
     $("production-review").scrollIntoView();
@@ -1085,9 +1159,8 @@ function fitAssessment(){
 }
 
 const photo=$("photo-canvas"),photoStatus=$("photo-status");
-let photoImage=null, corners=null, capturing=false, photoRequest=0;
 const photoForm=$("photo-form"), photoConfirm=$("photo-confirm");
-let pendingPhoto=null;
+const scanStatus=$("foot-generation-status"),bar=$("scan-progress");
 const captureSlots=[
   ["top","正上方"],["front-left","左前上方"],["front-right","右前上方"],["side-left","左侧中位"],
   ["side-right","右侧中位"],["arch-left","左足弓低位"],["arch-right","右足弓低位"],["heel-left","左后方"],
@@ -1143,129 +1216,181 @@ $("capture-shot").addEventListener("click",async()=>{
     const transfer=new DataTransfer(); allFrames.forEach(file=>transfer.items.add(file)); $("foot-photo").files=transfer.files;
     $("foot-photo").dispatchEvent(new Event("change"));
     $("photo-progress").textContent="已完成 10 个规范机位，共 30 张照片。可继续在任意机位补拍，最多 60 张。";
-    $("photo-status").textContent="规范拍摄位已完成，请继续补拍或直接检查采集覆盖。";
+    photoStatus.textContent="可以继续补拍或上传并重建。";
   }
 });
 photoForm.elements.side.addEventListener("change",()=>{captureFrames=Array.from({length:captureSlots.length},()=>[]);captureIndex=0;updateCaptureGuide();});
 renderCaptureSlots(); updateCaptureGuide();
 
-function resetPhotoResult(){
-  pendingPhoto=null;
-  photoConfirm.hidden=true;
-  photoStatus.textContent="";
-  updateReferenceSize();
-}
-
-function drawPhoto(showCorners=true){
-  const context=photo.getContext("2d");
-  context.drawImage(photoImage,0,0,photo.width,photo.height);
-  if(showCorners&&corners){
-    context.fillStyle="#19b873";
-    for(const [x,y] of corners){context.beginPath();context.arc(x,y,5,0,2*Math.PI);context.fill();}
+const inputPhotos=$("foot-photo");
+const onPages=location.hostname.endsWith(".github.io");
+const scanOrigin="http://127.0.0.1:62155";
+const previewOrigin="https://jennie35.github.io";
+if(onPages){
+  $("scan-host-note").hidden=false;
+  photoConfirm.textContent="在本机打开重建";
+  inputPhotos.required=false;
+}else if(location.origin===scanOrigin&&location.hash==="#measure/import"&&window.opener){
+  const sender=window.opener;
+  function receivePhotos(event){
+    if(event.origin!==previewOrigin||event.source!==sender||event.data?.type!=="duchan-photos")return;
+    const {files,side,mode}=event.data;
+    if(!["L","R"].includes(side)||!["quick","dense"].includes(mode)||!Array.isArray(files)||files.length>60||!files.every(f=>f instanceof File))return;
+    window.removeEventListener("message",receivePhotos);
+    photoForm.elements.side.value=side;
+    photoForm.elements.side.dispatchEvent(new Event("change"));
+    photoForm.elements.scanMode.value=mode;
+    const transfer=new DataTransfer();
+    files.forEach(file=>transfer.items.add(file));
+    inputPhotos.files=transfer.files;
+    inputPhotos.dispatchEvent(new Event("change"));
+    sender.postMessage({type:"duchan-received"},previewOrigin);
+    window.opener=null;
+    history.replaceState(null,"","#measure");
+    (files.length?photoConfirm:inputPhotos).scrollIntoView({block:"center"});
   }
+  window.addEventListener("message",receivePhotos);
+  sender.postMessage({type:"duchan-ready"},previewOrigin);
 }
-
-$("foot-photo").addEventListener("change",async event=>{
-  const request=++photoRequest,file=event.target.files[0],files=[...event.target.files];
-  photoImage?.close();photoImage=null;corners=null;capturing=false;
-  photo.hidden=true;$("photo-corners").hidden=true;resetPhotoResult();
-  if(!file)return;
-  $("photo-progress").textContent=files.length===1 ?
-    "已选择 1 张照片。FootScan 建议同一侧选择 30–60 张环绕照片。" :
-    `已选择 ${files.length} 张照片。建议范围 30–60 张，需覆盖低位、中位和高位环绕。`;
-  try {
-    const image=await createImageBitmap(file);
-    if(request!==photoRequest){image.close();return;}
-    photoImage=image;
-    const scale=Math.min(1,900/Math.max(image.width,image.height));
-    photo.width=Math.round(image.width*scale);photo.height=Math.round(image.height*scale);
-    photo.hidden=false;$("photo-corners").hidden=false;
-    drawPhoto();
-  } catch { if(request===photoRequest)photoStatus.textContent="照片无法读取，请换一张。"; }
-});
-$("photo-corners").addEventListener("click",()=>{
-  if(!photoImage)return;
-  resetPhotoResult();
-  corners=[];capturing=true;drawPhoto();
-  photoStatus.textContent="请依次点击纸张左上、右上、右下、左下角。";
-});
-photo.addEventListener("click",event=>{
-  if(!capturing)return;
-  const rect=photo.getBoundingClientRect();
-  corners.push([(event.clientX-rect.left)*photo.width/rect.width,(event.clientY-rect.top)*photo.height/rect.height]);
-  drawPhoto();
-  if(corners.length===4){capturing=false;photoStatus.textContent="纸角已标记，可以识别尺寸。";}
+function openLocalScan(files,side,mode){
+  const target=window.open(scanOrigin+"/#measure/import","_blank");
+  if(!target){photoStatus.textContent="请允许打开本机重建窗口。";return;}
+  photoConfirm.disabled=true;
+  photoStatus.textContent="正在连接本机重建服务…";
+  function finish(message){
+    clearTimeout(timer);
+    window.removeEventListener("message",reply);
+    photoConfirm.disabled=false;
+    photoStatus.textContent=message;
+  }
+  function reply(event){
+    if(event.origin!==scanOrigin||event.source!==target)return;
+    if(event.data?.type==="duchan-ready")target.postMessage({type:"duchan-photos",files,side,mode},scanOrigin);
+    if(event.data?.type==="duchan-received")finish(files.length?"照片已送到本机窗口，请点击「上传并重建当前脚」。":"请在本机窗口选图并重建。");
+  }
+  const timer=setTimeout(()=>finish("未连接到本机窗口。请在运行重建服务的电脑上打开 127.0.0.1:62155/#measure。"),12000);
+  window.addEventListener("message",reply);
+}
+let selection=0;
+inputPhotos.addEventListener("change",async()=>{
+  const id=++selection,files=inputPhotos.files;
+  photo.hidden=true;
+  photoStatus.textContent=files.length?names[photoForm.elements.side.value]+" · 已选 "+files.length+" 张，点击「"+photoConfirm.textContent+"」。":"";
+  if(!files.length)return;
+  try{
+    const image=await createImageBitmap(files[0]);
+    if(id===selection){
+      const scale=Math.min(1,360/Math.max(image.width,image.height));
+      photo.width=image.width*scale;
+      photo.height=image.height*scale;
+      photo.getContext("2d").drawImage(image,0,0,photo.width,photo.height);
+      photo.hidden=false;
+    }
+    image.close();
+  }catch{photoStatus.textContent="首张照片无法预览，请检查文件格式。";}
 });
 photoForm.elements.side.addEventListener("change",()=>{
-  $("foot-photo").value="";
-  $("foot-photo").dispatchEvent(new Event("change"));
+  inputPhotos.value="";
+  inputPhotos.dispatchEvent(new Event("change"));
+  renderCaptureSlots();
 });
-photoForm.addEventListener("submit",event=>{
+
+async function scanRequest(url,options){
+  const response=await fetch(url,{cache:"no-store",...options,signal:AbortSignal.timeout(90000)});
+  if(!response.headers.get("Content-Type")?.includes("application/json"))
+    throw Error("未连接本机重建服务，请通过本机 Python 服务打开网页。");
+  const value=await response.json();
+  if(!response.ok)throw Error(value.error);
+  return value;
+}
+
+let activeScanId;
+const cancelScan=$("scan-cancel");
+cancelScan.onclick=async()=>{
+  cancelScan.disabled=true;
+  try{
+    await scanRequest("/api/footscan/cancel",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({jobId:activeScanId})});
+  }catch(error){photoStatus.textContent=error.message;cancelScan.disabled=false;}
+};
+function scanDuration(seconds){
+  const n=Math.ceil(seconds);
+  return n<60?n+" 秒":Math.floor(n/60)+" 分 "+n%60+" 秒";
+}
+photoForm.addEventListener("submit",async event=>{
   event.preventDefault();
-  if(!photoImage||capturing)return;
-  const files=[...$("foot-photo").files];
+  if(photoConfirm.disabled)return;
+  const files=[...inputPhotos.files],side=photoForm.elements.side.value;
+  const mode=photoForm.elements.scanMode.value;
+  if(onPages&&!files.length)return openLocalScan(files,side,mode);
   if(files.length<30||files.length>60){
-    photoStatus.textContent=`当前选择 ${files.length} 张。请补充到 30–60 张后再检查采集覆盖。`;
-    return;
+    photoStatus.textContent="请为同一只脚选择 30–60 张照片。";return;
   }
-  const captureSide=photoForm.elements.side.value;
-  pendingPhoto={side:captureSide,source:"FootScan 多照片采集",metrics:meanFoot[captureSide],
-    method:`${files.length} 张照片 · 低/中/高位环绕 · 相邻照片目标重叠 70% · 等待重建`,captureCount:files.length};
-  photoStatus.textContent=`已记录 ${files.length} 张照片。请确认脚趾、后跟和足弓均已覆盖，再保存采集记录。`;
-  photoConfirm.hidden=false;
-  return;
-  /* A4 单照片路径保留在代码中供历史草稿兼容，不作为当前采集入口。 */
-  resetPhotoResult();
-  try {
-    drawPhoto(false);
-    const chosen=corners??paperCorners(photo);
-    const metrics=measurePaperFoot(photo,chosen);
-    pendingPhoto={side:photoForm.elements.side.value,source:"A4 俯拍估算",metrics,
-      method:corners?"手动标角，已确认测量线":"自动标角，已确认测量线"};
-    photoStatus.textContent=`${names[pendingPhoto.side]}足长约 ${metrics.length} mm，前掌宽约 ${metrics.ball} mm。请核对绿色足长线和黄色前掌线，再确认保存。`;
-    photoConfirm.hidden=false;
-    updateReferenceSize();
-  } catch(error) {
-    drawPhoto();
-    photoStatus.textContent=error.message;
+  if(files.reduce((s,f)=>s+f.size,0)>74000000||files.some(f=>f.size>12000000)){
+    photoStatus.textContent="请缩小照片后重试，每张最多 12 MB，合计最多 74 MB。";return;
   }
+  if(onPages)return openLocalScan(files,side,mode);
+  await runPhotoScan({files,side,mode});
 });
-photoConfirm.addEventListener("click",async()=>{
-  const result=pendingPhoto;
-  if(!result||result.side!==photoForm.elements.side.value)return;
-  const request=photoRequest;
-  const file=$("foot-photo").files[0];
-  photoConfirm.disabled=true; photoStatus.textContent="正在创建 FootScan 重建任务…";
-  if(!await measure(async()=>{
-    const start=await fetch("/api/footscan/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({side:result.side,count:result.captureCount??$("foot-photo").files.length})});
-    const task=await start.json(); if(!start.ok)throw Error(task.error);
-    let job=task;
-    while(job.status!=="completed"){
-      await new Promise(resolve=>setTimeout(resolve,800));
-      const response=await fetch("/api/footscan/status?jobId="+encodeURIComponent(task.jobId),{cache:"no-store"});
-      job=await response.json(); if(!response.ok)throw Error(job.error);
-      photoStatus.textContent=`${job.message} · ${job.progress}%`;
+
+async function runPhotoScan({id,files,side,mode}){
+  stopCaptureCamera();
+  const grid=$("foot-confirmation-grid");
+  grid.hidden=true;
+  const controls=[...photoForm.querySelectorAll("button,input,select")].filter(el=>!el.disabled);
+  controls.forEach(el=>el.disabled=true);
+  bar.hidden=false;bar.removeAttribute("value");
+  scanStatus.textContent=id?"读取重建记录…":"读取并上传 "+files.length+" 张照片…";
+  photoStatus.textContent=scanStatus.textContent;
+  $("foot-confirmation").scrollIntoView({block:"center"});
+  try{
+    let job;
+    if(id){
+      job=await scanRequest("/api/footscan/status?jobId="+id);
+      photoForm.elements.scanMode.value=job.mode;
+      photoForm.elements.side.value=job.side;
+      enhanceChoice(photoForm.elements.side)?.();
+      updateCaptureGuide();
+    }else{
+      const photos=await Promise.all(files.map(async file=>(await readFile(file)).split(",")[1]));
+      job=await scanRequest("/api/footscan/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({side,photos,mode})});
+      if(location.hash.startsWith("#measure"))history.replaceState(null,"","#measure/result/"+job.jobId);
     }
-    result.metrics=job.result.metrics;
-    result.method=`${result.captureCount??$("foot-photo").files.length} 张照片 · FootScan 异步重建完成`;
-    let fileHash;
-    if(file&&globalThis.crypto?.subtle){
-      const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());
-      fileHash=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
+    side=job.side;
+    const title=names[side]+" · "+(job.mode==="dense"?"精细重建":"快速重建");
+    activeScanId=job.jobId;
+    photoStatus.textContent=title+" · "+job.count+" 张照片";
+    cancelScan.hidden=job.status!=="running";
+    cancelScan.disabled=false;
+    const timing=$("scan-timing");
+    timing.hidden=job.status!=="running";
+    while(job.status==="running"){
+      bar.value=job.progress;
+      const stage=title+" · "+job.message+" · "+job.progress+"%";
+      if(scanStatus.textContent!==stage)scanStatus.textContent=stage;
+      $("scan-elapsed").textContent=scanDuration(job.elapsed);
+      $("scan-eta").textContent=job.eta>0?scanDuration(job.eta):"估算中";
+      await new Promise(resolve=>setTimeout(resolve,job.mode==="dense"?1200:750));
+      job=await scanRequest("/api/footscan/status?jobId="+encodeURIComponent(job.jobId));
     }
-    if(request!==photoRequest||pendingPhoto!==result||$("capture-mode").value!=="photo")return [];
-    return [{...result,fileHash}];
-  })) { photoConfirm.disabled=false; return; }
-  photoConfirm.disabled=false;
-  if(request!==photoRequest)return;
-  const other=result.side==="L"?"R":"L";
-  if(!hasRealFoot(other))photoForm.elements.side.value=other;
-  syncStudioFields();
-  $("foot-photo").value="";
-  $("foot-photo").dispatchEvent(new Event("change"));
-  photoStatus.textContent=hasRealFoot(other) ? "左右脚实测尺寸均已录入。" : `${names[result.side]}已保存，请继续拍摄${names[other]}。`;
-  if(hasRealFoot("L")&&hasRealFoot("R")) location.hash="#confirm";
-});
+    if(job.status!=="completed")throw Error(job.message);
+    grid.hidden=false;
+    displayScan(job);
+    bar.value=100;
+    scanStatus.textContent=title+"完成 · 100% · 耗时 "+scanDuration(job.elapsed);
+    photoStatus.textContent=names[side]+"已生成，报告中可旋转预览或下载。";
+    if(location.hash.startsWith("#measure"))$("foot-confirmation").scrollIntoView({block:"start"});
+  }catch(error){
+    bar.hidden=true;
+    scanStatus.textContent=photoStatus.textContent="重建未完成 · "+error.message;
+  }finally{
+    $("scan-timing").hidden=true;
+    grid.hidden=false;
+    cancelScan.hidden=true;
+    activeScanId=null;
+    controls.forEach(el=>el.disabled=false);
+  }
+}
+
 const volumeZones={heel:"后跟",instep:"中足与脚背",ball:"前掌",toe:"足趾"};
 function volumeReportIssue(side,report,assessment){
   const foot=draft.feet[side];
@@ -2970,7 +3095,6 @@ function updateReferenceSize(){
     readings=[[names[side]+label,footLengthInput.valueAsNumber]];
   }else{
     readings=["L","R"].flatMap(side=>{
-      if(mode==="photo"&&pendingPhoto?.side===side)return [[names[side]+"照片估算",pendingPhoto.metrics.length]];
       const foot=draft.feet[side];
       return foot?.metrics?.length?[[names[side]+(hasRealFoot(side)?"":"示例"),foot.metrics.length]]:[];
     });
